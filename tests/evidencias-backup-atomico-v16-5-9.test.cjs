@@ -221,3 +221,115 @@ test('proteção de fotos está ligada ao editor, não ao salvamento em duas eta
   assert.ok(!app.slice(app.indexOf('  async function storeEvidence'),app.indexOf('  function showLocalSaveError'))
     .includes('AUDIT_STORAGE.saveEvidence('));
 });
+
+test('foto remota recuperada preenche apenas ID sem Blob, conservando os metadados locais',async()=>{
+  const record=audit();record.evidenceIds=['FOTO-FICTICIA'];
+  const f=fixture(record);
+  f.maps.evidence.set('FOTO-FICTICIA',{
+    evidenceId:'FOTO-FICTICIA',auditId:'AUDIT-FICTICIA',
+    description:'DADO FICTÍCIO PARA TESTE ORIGINAL',syncState:'ERROR'
+  });
+  const saved=await f.storage.saveRecoveredEvidence({
+    auditId:'AUDIT-FICTICIA',ownerId:'USUARIO-FICTICIO',evidenceId:'FOTO-FICTICIA',
+    blob:photo().blob,sha256:'abc',storagePath:'USUARIO-FICTICIO/AUDIT-FICTICIA/FOTO-FICTICIA/abc.jpg'
+  });
+  assert.equal(saved.saved,true);
+  assert.equal(f.getEvidence().description,'DADO FICTÍCIO PARA TESTE ORIGINAL');
+  assert.equal(f.getEvidence().blob.size,5);
+  assert.equal(f.getEvidence().syncState,'SYNCED');
+  assert.deepEqual([...f.getAudit().evidenceIds],['FOTO-FICTICIA']);
+});
+test('nunca substitui Blob existente ao recuperar uma fotografia',async()=>{
+  const record=audit();record.evidenceIds=['FOTO-FICTICIA'];
+  const f=fixture(record);
+  const old={...photo(),blob:new Blob([new Uint8Array([6,7,8])])};
+  f.maps.evidence.set('FOTO-FICTICIA',old);
+  const result=await f.storage.saveRecoveredEvidence({
+    auditId:'AUDIT-FICTICIA',ownerId:'USUARIO-FICTICIO',evidenceId:'FOTO-FICTICIA',
+    blob:photo().blob,sha256:'abc'
+  });
+  assert.equal(result.saved,false);
+  assert.deepEqual([...new Uint8Array(await f.getEvidence().blob.arrayBuffer())],[6,7,8]);
+});
+test('recuperacao de foto requer vinculo de ID e proprietário válidos',async()=>{
+  const f=fixture(audit());
+  await assert.rejects(f.storage.saveRecoveredEvidence({
+    auditId:'AUDIT-FICTICIA',ownerId:'USUARIO-FICTICIO',evidenceId:'FOTO-FICTICIA',
+    blob:photo().blob
+  }));
+  const withPhoto=audit();withPhoto.evidenceIds=['FOTO-FICTICIA'];
+  f.maps.audits.set('AUDIT-FICTICIA',withPhoto);
+  await assert.rejects(f.storage.saveRecoveredEvidence({
+    auditId:'AUDIT-FICTICIA',ownerId:'OUTRA-CONTA-FICTICIA',evidenceId:'FOTO-FICTICIA',
+    blob:photo().blob
+  }));
+  assert.equal(f.getEvidence(),undefined);
+});
+test('download autenticado de foto usa SHA-256 e vínculo canônico',async()=>{
+  const source=read('audit-remote.js');
+  const begin=source.indexOf('  async function recoverMissingEvidence(');
+  const end=source.indexOf('  async function preserveConflict(',begin);
+  assert.ok(begin>=0&&end>begin);
+  const hash='a'.repeat(64),path='USUARIO-FICTICIO/AUDIT-FICTICIA/FOTO-FICTICIA/'+hash+'.jpg';
+  let user='USUARIO-FICTICIO',downloaded=0,saved=0;
+  const client={
+    from(){
+      return{select(){return{eq(){return{async in(){
+        return{data:[{id:'FOTO-FICTICIA',audit_id:'AUDIT-FICTICIA',
+          owner_id:'USUARIO-FICTICIO',storage_path:path,size_bytes:5,
+          content_sha256:hash,mime_type:'image/jpeg'}],error:null};
+      }}}}}};
+    },
+    storage:{from(){return{async download(){downloaded++;return{data:photo().blob,error:null}}}}}
+  };
+  const storage={
+    async getAudit(){const a=audit();a.evidenceIds=['FOTO-FICTICIA'];return a},
+    async listEvidenceByAudit(){return[]},
+    async saveRecoveredEvidence(){saved++;return{saved:true}}
+  };
+  const make=new Function('client','navigator','sessionUser','getAccess','AUDIT_STORAGE',
+    'AUDIT_SYNC_CORE','config','sha256','dispatch','Blob',
+    source.slice(begin,end)+'return recoverMissingEvidence;');
+  const fn=make(client,{onLine:true},async()=>({id:user}),
+    async()=>({canAudit:true,userId:user,offline:false}),storage,
+    {storagePath:(_u,_a,_id,digest)=>path.replace(hash,digest)}, {},async()=>hash,()=>{},Blob);
+  const result=await fn('AUDIT-FICTICIA');
+  assert.equal(result.recovered,1);
+  assert.equal(downloaded,1);
+  assert.equal(saved,1);
+});
+test('hash divergente impede gravar arquivo baixado',async()=>{
+  const source=read('audit-remote.js');
+  const begin=source.indexOf('  async function recoverMissingEvidence(');
+  const end=source.indexOf('  async function preserveConflict(',begin);
+  const hash='a'.repeat(64);
+  let saved=0;
+  const client={
+    from(){return{select(){return{eq(){return{async in(){return{error:null,data:[{
+      id:'FOTO-FICTICIA',audit_id:'AUDIT-FICTICIA',owner_id:'USUARIO-FICTICIO',
+      storage_path:'PATH-FICTICIO',size_bytes:5,content_sha256:hash,mime_type:'image/jpeg'
+    }]}}}}}}}},
+    storage:{from(){return{async download(){return{data:photo().blob,error:null}}}}}
+  };
+  const storage={
+    async getAudit(){const a=audit();a.evidenceIds=['FOTO-FICTICIA'];return a},
+    async listEvidenceByAudit(){return[]},
+    async saveRecoveredEvidence(){saved++;return{saved:true}}
+  };
+  const fn=new Function('client','navigator','sessionUser','getAccess','AUDIT_STORAGE',
+    'AUDIT_SYNC_CORE','config','sha256','dispatch','Blob',
+    source.slice(begin,end)+'return recoverMissingEvidence;')(
+    client,{onLine:true},async()=>({id:'USUARIO-FICTICIO'}),
+    async()=>({canAudit:true,userId:'USUARIO-FICTICIO',offline:false}),storage,
+    {storagePath:()=> 'PATH-FICTICIO'},{},async()=> 'b'.repeat(64),()=>{},Blob
+  );
+  const result=await fn('AUDIT-FICTICIA');
+  assert.equal(saved,0);
+  assert.equal(result.errors.length,1);
+});
+test('recuperação na interface requer confirmação humana antes de download',()=>{
+  const app=read('audit-app.js');
+  assert.match(app,/data-recover-photos/);
+  assert.match(app,/AUDIT_REMOTE\.recoverMissingEvidence/);
+  assert.match(app,/consumir internet móvel/);
+});
