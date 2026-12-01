@@ -117,3 +117,36 @@ test('arquivos JavaScript de autenticação mantêm sintaxe válida',()=>{
   assert.doesNotThrow(()=>new Function(read('audit-app.js')));
   assert.doesNotThrow(()=>new Function(read('audit-remote.js')));
 });
+
+function authEventFixture(gate=Promise.resolve()) {
+  const code=extract(read('audit-app.js'),
+    '  // Login, logout, renovação de token e revogação',
+    '\n  AUDIT_STORAGE.openDatabase()');
+  const pre=[
+    "let currentSessionUserId='USUARIO-A',authEventSerial=0,authGeneration=0;",
+    "let currentAccess={canAudit:true},masks=0,revalidations=0,listener=null;",
+    "const updates=[],authStatus={textContent:''};",
+    "const AUDIT_REMOTE={onAuthStateChange(fn){listener=fn;}};",
+    "async function hidePrivateEditorBeforeAccountChange(){masks++;await gate;}",
+    "async function recoverTemporaryAccess(){revalidations++;}",
+    "function setAuthState(user,msg,options){updates.push({id:user?.id||null,msg,options});return Promise.resolve();}"
+  ].join('\n');
+  const post="return {emit:(event,user)=>listener(event,user),state:()=>({updates,masks,revalidations,authEventSerial,currentSessionUserId})};";
+  return new Function('gate',pre+code+post)(gate);
+}
+test('evento de troca de conta cancela retorno atrasado de uma sessão anterior',async()=>{
+  let release;const gate=new Promise(r=>release=r);
+  const f=authEventFixture(gate);
+  const old=f.emit('SIGNED_OUT',null);
+  const newer=f.emit('SIGNED_IN',{id:'USUARIO-B'});
+  assert.equal(f.state().masks,2);
+  release();await Promise.all([old,newer]);
+  assert.deepEqual(f.state().updates.map(x=>x.id),['USUARIO-B']);
+});
+test('token renovado para a mesma conta revalida sem reabrir o editor',async()=>{
+  const f=authEventFixture();
+  await f.emit('TOKEN_REFRESHED',{id:'USUARIO-A'});
+  assert.equal(f.state().revalidations,1);
+  assert.equal(f.state().masks,0);
+  assert.equal(f.state().updates.length,0);
+});
