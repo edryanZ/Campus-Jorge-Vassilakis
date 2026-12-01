@@ -85,8 +85,13 @@ const AUDIT_REMOTE = (() => {
         catch (_error) { saved = null; }
       }
       // Permite continuidade local por até 24h após autorização comprovada.
-      if (saved?.active && saved?.canAudit && saved?.checkedAt > Date.now() - 86400000)
-        return { ...saved, offline: true };
+      // A ausência de rede não permite confirmar se um ADMIN foi rebaixado
+      // ou teve o acesso revogado. Preservar apenas a coleta LOCAL da conta
+      // que havia sido autorizada, sem permissões administrativas offline.
+      if (saved?.userId === user.id && saved?.active && saved?.canAudit &&
+          saved?.checkedAt > Date.now() - 86400000)
+        return { ...saved, role: 'AUDITOR', admin: false,
+          offline: true, limitedOfflineAccess: true };
       return { active: false, role: null, reviewStatus: 'OFFLINE', canAudit: false, admin: false, offline: true };
     };
     if (!navigator.onLine) return cachedOffline();
@@ -114,6 +119,8 @@ const AUDIT_REMOTE = (() => {
       } finally {
         clearTimeout(timeout);
       }
+      if ((await sessionUser())?.id !== user.id)
+        throw new Error('A conta mudou durante a verificação de autorização.');
       const result = {
         userId: user.id, role: data?.role || null, active: Boolean(data?.active),
         displayName: data?.display_name || '', reviewStatus: data?.review_status || 'PENDING',
@@ -814,14 +821,21 @@ const AUDIT_REMOTE = (() => {
     if (!client) throw new Error('Supabase ainda não foi configurado.');
     const result = await client.auth.signInWithPassword({ email, password });
     if (result.error) throw result.error;
-    // Nunca bloquear o login aguardando uploads ou download de auditorias.
-    // A validação de autorização ocorre na interface e na rotina de sincronização.
-    setTimeout(() => syncPending().catch(error =>
-      console.warn('[AuditRemote] Login concluído; sincronização pendente:', error)), 0);
+    // Não iniciar sincronização antes de a interface ocultar as informações
+    // da sessão anterior e confirmar o perfil da nova conta.
     return result.data.user;
+  }
+  function cancelScheduledSyncs() {
+    for (const [, entry] of scheduled) {
+      clearTimeout(entry.timer);
+      entry.resolve({ skipped: true, reason: 'SESSION_CHANGED' });
+    }
+    scheduled.clear();
+    attempts.clear();
   }
   async function signOut() {
     if (!client) return;
+    cancelScheduledSyncs();
     const user = await sessionUser();
     const result = await client.auth.signOut();
     if (result.error) throw result.error;
@@ -845,6 +859,9 @@ const AUDIT_REMOTE = (() => {
     // Agendar para depois do evento evita travar login e retomada da auditoria.
     const subscription = client.auth.onAuthStateChange((event, session) => {
       const user = session?.user || null;
+      // Operações de outra identidade já agendadas não podem disparar após
+      // logout ou troca de conta. A revalidação remota continua no servidor.
+      if (event === 'SIGNED_OUT' || event === 'SIGNED_IN') cancelScheduledSyncs();
       setTimeout(() => callback(event, user), 0);
     });
     // O SDK emite INITIAL_SESSION; não consultar a sessão uma segunda vez.
