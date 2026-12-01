@@ -769,6 +769,8 @@ const AUDIT_APP = (() => {
 
   async function showBlockEnvironments(item) {
     if (item.kind !== 'block') return;
+    const initialUserId = currentSessionUserId;
+    const initialGeneration = authGeneration;
     const panel = document.querySelector('.details-content');
     if (!panel) return;
     const section = document.createElement('section');
@@ -807,6 +809,10 @@ const AUDIT_APP = (() => {
       section.querySelectorAll('[data-map-id]').forEach(button => button.addEventListener('click',
         () => canAudit ? openAudit(button.dataset.mapId) : openHistory(button.dataset.mapId)));
     }
+    // Uma resposta antiga de ocupação pode conter nomes de outro auditor.
+    // Nunca inseri-la no DOM após logout, revogação ou troca de conta.
+    if (initialGeneration !== authGeneration ||
+        initialUserId !== currentSessionUserId) return;
     panel.insertBefore(section, panel.querySelector('.details-actions'));
   }
 
@@ -1457,14 +1463,20 @@ const AUDIT_APP = (() => {
   }
 
   async function reviewRequest(userId, approve) {
+    if (!currentAccess?.admin || currentAccess.offline) return;
+    const generation = authGeneration;
     const action = approve ? 'aprovar' : 'recusar/revogar';
     if (!window.confirm(`Deseja realmente ${action} o acesso desta conta?`)) return;
+    if (generation !== authGeneration || !currentAccess?.admin) return;
     adminStatus.textContent = 'Salvando decisão…';
     try {
       await AUDIT_REMOTE.reviewAccessRequest(userId, approve);
+      if (generation !== authGeneration || !currentAccess?.admin) return;
       await loadAccessRequests();
+      if (generation !== authGeneration || !currentAccess?.admin) return;
       adminStatus.textContent = approve ? 'Conta aprovada. A pessoa já pode realizar auditorias.' : 'Acesso recusado ou revogado.';
     } catch (error) {
+      if (generation !== authGeneration || !currentAccess?.admin) return;
       adminStatus.textContent = `Não foi possível salvar: ${error.message || error}`;
     }
   }
@@ -1520,17 +1532,23 @@ const AUDIT_APP = (() => {
   }
 
   async function reviewAuditParticipation(auditId, requesterId, approve) {
+    if (!currentAccess?.admin || currentAccess.offline) return;
+    const generation = authGeneration;
     if (!window.confirm(approve
       ? 'Autorizar este usuário a editar a auditoria indicada? O responsável original será mantido.'
       : 'Revogar a permissão de editar esta auditoria?')) return;
+    if (generation !== authGeneration || !currentAccess?.admin) return;
     participationStatus.textContent = 'Registrando decisão…';
     try {
       await AUDIT_REMOTE.reviewAuditParticipation(auditId, requesterId, approve);
+      if (generation !== authGeneration || !currentAccess?.admin) return;
       await loadAuditParticipationRequests();
+      if (generation !== authGeneration || !currentAccess?.admin) return;
       participationStatus.textContent = approve
         ? 'Participação autorizada. A pessoa já pode continuar a auditoria existente.'
         : 'Permissão de participação revogada.';
     } catch (error) {
+      if (generation !== authGeneration || !currentAccess?.admin) return;
       participationStatus.textContent = 'Falha ao registrar decisão: ' + (error.message || error);
     }
   }
