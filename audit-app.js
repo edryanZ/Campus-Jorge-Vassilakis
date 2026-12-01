@@ -1403,6 +1403,10 @@ const AUDIT_APP = (() => {
   let accessRecoveryNeeded = false;
   let accessRecoveryInFlight = false;
   let lastAccessRecoveryAttempt = 0;
+  let privateShutdownPromise = null;
+  // Retém somente em memória a cópia de uma gravação que falhou ao trocar
+  // de conta. Ela nunca deve ser exibida para uma identidade diferente.
+  let quarantinedPrivateDraft = null;
 
   async function loadAccessRequests() {
     if (!currentAccess?.admin || currentAccess.offline) return;
@@ -1710,21 +1714,100 @@ const AUDIT_APP = (() => {
       button.disabled = false;
     }
   });
-  async function hidePrivateEditorBeforeAccountChange() {
-    if (modal.hidden || !audit || !editorUserId) return;
-    // Persistir os campos ainda visíveis antes de retirar o formulário.
-    await evidenceSaveFinished;
-    if (content.querySelector('#auditForm') && audit.status !== AUDIT_DATA.STATUS.COMPLETED) captureForm();
+  // Primeiro ocultar TODAS as superfícies privadas, inclusive histórico,
+  // Central de Auditorias e listas administrativas. Isso é síncrono:
+  // não depender da rede nem de confirmação de gravação para esconder dados.
+  function maskPrivateSurfaces() {
+    ++historyRequestId;
     clearTimeout(saveTimer);
-    await saveNow({ scheduleRemote: false });
-    if (isDirty) throw new Error('Existem alterações ainda não gravadas neste dispositivo.');
     modal.hidden = true;
     content.replaceChildren();
-    audit = null;
-    environment = null;
-    editorUserId = null;
-    editGeneration += 1;
-    if (authModal.hidden && centerModal.hidden) document.body.classList.remove('audit-open');
+    title.textContent = 'Auditoria ambiental';
+    environmentLabel.textContent = '';
+    saveState.textContent = 'Sessão alterada. Dados privados ocultados.';
+    ++centerRequestId;
+    clearTimeout(centerSearchTimer);
+    centerRecords = [];
+    centerResults.replaceChildren();
+    centerModal.hidden = true;
+    centerIsAdmin = false;
+    centerCanAudit = false;
+    centerLoadNote = '';
+    adminPanel.hidden = true;
+    adminList.replaceChildren();
+    participationList.replaceChildren();
+    adminStatus.textContent = '';
+    participationStatus.textContent = '';
+    if (authModal.hidden) document.body.classList.remove('audit-open');
+  }
+
+  // A cópia pendente é regravada APENAS se o mesmo usuário autenticado e
+  // aprovado voltar. Uma outra conta não pode consultar ou recuperá-la.
+  async function retryQuarantinedDraft(user) {
+    const pending = quarantinedPrivateDraft;
+    if (!pending || !user || pending.editorId !== user.id) return false;
+    const saved = await AUDIT_STORAGE.saveAudit(pending.record, {
+      expectedMutationId: pending.expectedMutationId,
+      enforceActiveUniqueness: true
+    });
+    if (quarantinedPrivateDraft === pending) quarantinedPrivateDraft = null;
+    persistedMutations.set(saved.auditId, saved.mutationId ?? null);
+    window.dispatchEvent(new Event('audit:local-updated'));
+    return true;
+  }
+
+  function hidePrivateEditorBeforeAccountChange() {
+    // Eventos SIGNED_OUT e SIGNED_IN podem chegar durante a mesma gravação.
+    // Reutilizar a tentativa original, sem reabrir o formulário.
+    if (privateShutdownPromise) {
+      maskPrivateSurfaces();
+      return privateShutdownPromise;
+    }
+    const previous = audit && editorUserId ? {
+      auditId: audit.auditId, editorId: editorUserId,
+      expectedMutationId: persistedMutations.get(audit.auditId) ?? null
+    } : null;
+    let captureFailure = null;
+    if (previous && !modal.hidden && content.querySelector('#auditForm') &&
+        audit.status !== AUDIT_DATA.STATUS.COMPLETED) {
+      try { captureForm(); }
+      catch (error) { captureFailure = error; }
+    }
+    // O campo HTML é ocultado ANTES da primeira espera por IndexedDB/foto.
+    maskPrivateSurfaces();
+    if (!previous) return Promise.resolve();
+    const task = (async () => {
+      try {
+        if (captureFailure) throw captureFailure;
+        await evidenceSaveFinished;
+        const result = await saveNow({ scheduleRemote: false });
+        if (result?.error || isDirty)
+          throw result?.error || Error('Alterações locais ainda não confirmadas.');
+      } catch (error) {
+        // Se o IndexedDB falhar, preservar o último snapshot possível em
+        // memória, sem voltar a exibir a tela privada após o logout.
+        if (audit?.auditId === previous.auditId) {
+          quarantinedPrivateDraft = {
+            ...previous,
+            record: structuredClone(audit)
+          };
+        }
+        throw error;
+      } finally {
+        if (audit?.auditId === previous.auditId &&
+            editorUserId === previous.editorId) {
+          audit = null;
+          environment = null;
+          editorUserId = null;
+          editGeneration += 1;
+          isDirty = false;
+        }
+      }
+    })();
+    privateShutdownPromise = task;
+    return task.finally(() => {
+      if (privateShutdownPromise === task) privateShutdownPromise = null;
+    });
   }
 
   signOutButton.addEventListener('click', async () => {
