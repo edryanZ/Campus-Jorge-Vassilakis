@@ -911,7 +911,10 @@ const AUDIT_APP = (() => {
     clearTimeout(saveTimer);
     if (audit) {
       try {
-        if (content.querySelector('#auditForm')) captureForm();
+        if (content.querySelector('#auditForm') && captureForm() === false) {
+          window.alert('Há um campo numérico inválido. Corrija-o antes de fechar a auditoria.');
+          return;
+        }
         await evidenceSaveFinished;
         // Uma edição pode chegar durante uma gravação assíncrona. Repetir
         // até que o formulário esteja efetivamente persistido.
@@ -1041,9 +1044,20 @@ const AUDIT_APP = (() => {
 
   function captureForm() {
     if (!audit || localEditingBlockedId === audit.auditId ||
-        audit.status === AUDIT_DATA.STATUS.COMPLETED) return;
+        audit.status === AUDIT_DATA.STATUS.COMPLETED) return true;
     const form = content.querySelector('#auditForm');
-    if (!form) return;
+    if (!form) return true;
+    // Um input[type=number] com texto impossível pode virar string vazia
+    // no FormData. Nunca apagar uma medição anterior silenciosamente.
+    const badNumber = [...form.querySelectorAll('input[type="number"]')]
+      .find(control => control.validity?.badInput);
+    if (badNumber) {
+      isDirty = true;
+      saveState.textContent = '⚠ Número inválido em ' +
+        (badNumber.closest('label')?.querySelector('span')?.textContent || badNumber.name) +
+        '. Corrija antes de sair desta etapa.';
+      return false;
+    }
     const stepId = AUDIT_DATA.STEPS[stepIndex].id;
     const previous = audit.data[stepId] || {};
     const values = Object.fromEntries(new FormData(form).entries());
@@ -1057,7 +1071,7 @@ const AUDIT_APP = (() => {
     if (JSON.stringify(previous) === JSON.stringify(next) &&
         (!reviewCheckbox || reviewed === wasReviewed)) {
       toggleConditionalFields();
-      return;
+      return true;
     }
     audit.data[stepId] = next;
     if (reviewCheckbox) {
@@ -1067,6 +1081,7 @@ const AUDIT_APP = (() => {
     markDirty();
     toggleConditionalFields();
     scheduleSave();
+    return true;
   }
 
   function hydrateForm() {
@@ -1086,7 +1101,10 @@ const AUDIT_APP = (() => {
 
   function navigate(delta) {
     if (!audit || localEditingBlockedId === audit.auditId) return;
-    captureForm();
+    if (captureForm() === false) {
+      window.alert('Há um campo numérico inválido. Corrija-o antes de avançar.');
+      return;
+    }
     // O rascunho continua salvo com erros para não perder o trabalho.
     // Ao avançar, pedir correção de valores impossíveis ou incoerentes.
     if (delta > 0) {
@@ -1187,7 +1205,8 @@ const AUDIT_APP = (() => {
     try {
       // Capturar os campos antes de incluir a fotografia: o mesmo snapshot
       // deve conter respostas, ID da foto e seus bytes.
-      if (content.querySelector('#auditForm')) captureForm();
+      if (content.querySelector('#auditForm') && captureForm() === false)
+        throw new Error('Corrija o valor numérico inválido antes de anexar a fotografia.');
       clearTimeout(saveTimer);
       // Uma mutação anterior na mesma aba deve terminar primeiro; jamais
       // ignorar falha anterior para afirmar que a fotografia foi salva.
@@ -1398,7 +1417,10 @@ const AUDIT_APP = (() => {
     // Não permitir conclusão com seções sem revisão explícita.
     await evidenceSaveFinished;
     if (!isCurrentCompletion()) return;
-    captureForm();
+    if (captureForm() === false) {
+      window.alert('A auditoria não foi concluída: há um número inválido no formulário.');
+      return;
+    }
     const validation = AUDIT_VALIDATION.review(audit);
     if (!validation.valid) {
       saveState.textContent = '⚠ Auditoria ainda não concluída: ' + validation.errors.length + ' pendência(s) de validação.';
@@ -1935,8 +1957,10 @@ const AUDIT_APP = (() => {
     let captureFailure = null;
     if (previous && !modal.hidden && content.querySelector('#auditForm') &&
         audit.status !== AUDIT_DATA.STATUS.COMPLETED) {
-      try { captureForm(); }
-      catch (error) { captureFailure = error; }
+      try {
+        if (captureForm() === false)
+          throw new Error('O formulário possui um número inválido que não pôde ser capturado.');
+      } catch (error) { captureFailure = error; }
     }
     // O campo HTML é ocultado ANTES da primeira espera por IndexedDB/foto.
     maskPrivateSurfaces();
