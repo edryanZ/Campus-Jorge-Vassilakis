@@ -257,3 +257,8 @@ A branch `fix-cjv-prioridade3-evidencias-backup-20261201` mantém as correções
 Documentação: [prioridade 3 — fotografias e backups](docs/seguranca/prioridade-3-fotografias-backup-20261201.md). Testes: `tests/evidencias-backup-atomico-v16-5-9.test.cjs` e `tests/backup-restauracao-v16-5-6.test.cjs`.
 
 **Status:** implementado apenas na branch, simulações aprovadas. Testes completos de Node, browser e Android, com foto e login reais, e aprovação antes da `main` ainda pendentes. Não utilize produção v16.5.6 como se contivesse estas novas proteções.
+
+
+## Prioridade 4 — Proteção de sessões e permissões (branch v16.5.10)
+
+A versão de testes `fix-cjv-prioridade4-sessoes-permissoes-20261201` protege os dados privados imediatamente quando a identidade muda, antes de aguardar gravação de campos ou fotografias. Históricos, listas administrativas, Central de Auditorias e ocupações privadas são ocultados; erros de IndexedDB mantêm apenas um snapshot temporário em memória para tentar recuperação exclusivamente com a conta original. Autorização ADMIN não é reutilizada offline; o cache se limita à coleta local própria. Perfis são revalidados periodicamente ao voltar à aba e envios antigos programados são cancelados ao trocar conta. Não existe publicação na `main`. Veja [prioridade 4 — segurança de sessões](docs/seguranca/prioridade-4-sessoes-contas-permissoes-20261201.md) e `tests/seguranca-contas-permissoes-v16-5-10.test.cjs`.
