@@ -11,3 +11,8 @@ Este roteiro é operacional, sem prometer entregas ou datas não confirmadas.
 7. **Publicação:** comparar branch de teste e `main`, fazer backup e publicar apenas após autorização explícita, com testes no domínio de destino.
 
 Não ativar deploy, Actions, serviços pagos ou publicar registros privados para realizar esta validação.
+
+
+## Estado da etapa de validação de dados (01/12/2026)
+
+O código da prioridade 5 foi implementado na branch de testes v16.5.11, com 24 testes simulados próprios e regressões parciais. Não é autorização para iniciar coletas reais: o checklist de campo ainda depende de backup PostgreSQL+Storage, testes com perfis ADMIN/AUDITOR em browser/Android, verificações no banco e conclusão das próximas prioridades.
