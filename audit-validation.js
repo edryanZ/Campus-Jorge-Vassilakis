@@ -126,14 +126,18 @@ const AUDIT_VALIDATION = (() => {
       if (data.hasAC === 'Sim' && units === 0)
         issues.push(err(step, 'Climatização: marcou “Sim” para ar-condicionado, mas informou zero unidades.', 'units'));
     }
-    if (step === 'equipment' && hasValue(data.estimatedConsumption) &&
-        numericValue(data.estimatedConsumption) !== null &&
+    if (step === 'equipment' &&
+        ['installedPower','estimatedConsumption'].some(field =>
+          hasValue(data[field]) && numericValue(data[field]) !== null) &&
         !String(data.calculationBasis || '').trim())
-      issues.push(err(step, 'Equipamentos: informe a fonte e a memória do cálculo do consumo estimado.', 'calculationBasis'));
+      issues.push(err(step, 'Equipamentos: informe a fonte e a memória do cálculo das estimativas de potência/consumo.', 'calculationBasis'));
     if (step === 'conditions' &&
-        ['temperature','noiseDb','lux'].some(field => hasValue(data[field])) &&
-        !String(data.source || '').trim())
-      issues.push(err(step, 'Condições ambientais: informe a fonte das medições ou estimativas.', 'source'));
+        ['temperature','noiseDb','lux'].some(field => hasValue(data[field]))) {
+      if (!String(data.source || '').trim())
+        issues.push(err(step, 'Condições ambientais: informe a fonte das medições ou estimativas.', 'source'));
+      else if (!['OBSERVED','MEASURED','REPORTED','DOCUMENT','ESTIMATED'].includes(String(data.source)))
+        issues.push(err(step, 'Condições ambientais: escolha uma fonte válida para as medições ou estimativas.', 'source'));
+    }
     return issues;
   }
   function review(record) {
