@@ -13,3 +13,8 @@ Não acumular novas regras CSS apenas para cobrir antigas: verificar as media qu
 
 ## Sessões privadas — prioridade 4
 Ao trocar conta, sair ou identificar permissão revogada, ocultar imediatamente o formulário, histórico, Central de Auditorias, ocupação de ambientes e listas administrativas, mesmo com salvamento pendente ou falho. Nunca manter dados privados no DOM esperando o IndexedDB ou a rede. Preservar o máximo possível do formulário antes de limpar a tela, sinalizar se houve falha de persistência e não mostrar uma cópia temporária para a próxima conta. Ao retornar à sessão original, retentar a gravação sem sobrescrever versão mais recente. Respostas de chamadas antigas precisam ser ignoradas após mudança de geração/identidade.
+
+
+## Prioridade 5 — Números e estados de coleta
+
+O formulário deve mostrar erros de campos incoerentes antes de avançar e apontar o campo problemático, mantendo a versão parcial recuperável. `input[type=number]` com `validity.badInput` não pode virar campo vazio no `FormData`; bloquear fechamento/conclusão até correção. A interface separa status do documento (rascunho, em andamento, concluído), etapas revisadas e estado do envio (local, pendente, sincronizado, erro, conflito). Na Central, registro sincronizado sem coleta não deve aparecer como auditoria preenchida. A retificação precisa exibir o ID e a justificativa da auditoria anterior, sem prometer publicação automática.
