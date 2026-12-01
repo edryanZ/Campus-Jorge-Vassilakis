@@ -256,6 +256,65 @@ const AUDIT_STORAGE = (() => {
   const listConflicts = () => requestResult(STORES.CONFLICTS, 'readonly', store => store.getAll());
   const saveConflict = conflict => requestResult(STORES.CONFLICTS, 'readwrite', store => store.put(structuredClone(conflict)));
 
+  // Reconhecimento EXPLÍCITO, somente da classe de conflito entre abas.
+  // Nenhum snapshot é descartado. A decisão e os estados permanecem atômicos.
+  async function acknowledgeLocalConflict(auditId, expectedMutationId) {
+    const db = await openDatabase();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction([STORES.AUDITS, STORES.CONFLICTS], 'readwrite');
+      const audits = tx.objectStore(STORES.AUDITS);
+      const conflicts = tx.objectStore(STORES.CONFLICTS);
+      let failure = null, result = null;
+      const abort = message => {
+        failure = new Error(message);
+        tx.abort();
+      };
+      const lookup = audits.get(auditId);
+      lookup.onerror = () => { failure = lookup.error; tx.abort(); };
+      lookup.onsuccess = () => {
+        const current = lookup.result;
+        if (!current?.localConcurrentConflict ||
+            (current.mutationId ?? null) !== (expectedMutationId ?? null)) {
+          abort('O registro mudou ou não contém conflito entre abas pendente. Atualize o histórico sem apagar dados.');
+          return;
+        }
+        const check = conflicts.index('sourceAuditId').getAll(auditId);
+        check.onerror = () => { failure = check.error; tx.abort(); };
+        check.onsuccess = () => {
+          const list = check.result || [];
+          const local = list.filter(item => item.reason === 'LOCAL_CONCURRENT_EDIT' &&
+            item.resolutionState === 'UNRESOLVED');
+          if (!local.length) {
+            abort('Nenhum conflito entre abas pendente para esta auditoria.');
+            return;
+          }
+          const hasOther = list.some(item => item.reason !== 'LOCAL_CONCURRENT_EDIT' &&
+            item.resolutionState === 'UNRESOLVED');
+          const keepBlocked = hasOther || Boolean(current.restoreReviewRequired);
+          const next = {
+            ...current, localConcurrentConflict: false,
+            syncState: keepBlocked ? 'CONFLICT' : current.ownerId ? 'PENDING' : 'LOCAL_ONLY',
+            syncError: keepBlocked
+              ? current.syncError
+              : 'Duas versões conferidas. A versão já salva foi mantida; a outra permanece no histórico.'
+          };
+          for (const conflict of local) {
+            const mark = conflicts.put({ ...conflict,
+              resolutionState: 'ACKNOWLEDGED', resolvedAt: new Date().toISOString(),
+              resolution: 'KEEP_CURRENT_WITH_SNAPSHOTS' });
+            mark.onerror = () => { failure = mark.error; tx.abort(); };
+          }
+          const save = audits.put(next);
+          save.onerror = () => { failure = save.error; tx.abort(); };
+          result = { auditId, acknowledged: local.length,
+            remainsBlocked: keepBlocked, audit: next };
+        };
+      };
+      tx.oncomplete = () => resolve(result);
+      tx.onabort = () => reject(failure || tx.error || new Error('Reconhecimento do conflito cancelado.'));
+    });
+  }
+
   async function listByEnvironment(environmentId) {
     // Índice por ambiente: evita varrer todas as salas em cada clique.
     let items;
@@ -331,7 +390,7 @@ const AUDIT_STORAGE = (() => {
   return Object.freeze({
     openDatabase, saveAudit, saveRemoteAcknowledgment, saveRemoteIfClean, getAudit, listAudits, listByEnvironment, findActive, listRecoveries,
     saveEvidence, getEvidence, listEvidence, listEvidenceByAudit, listPending,
-    saveConflict, getConflict, listConflicts, evidenceManifest,
+    saveConflict, getConflict, listConflicts, acknowledgeLocalConflict, evidenceManifest,
     getDeviceId, evidenceSummary
   });
 })();
