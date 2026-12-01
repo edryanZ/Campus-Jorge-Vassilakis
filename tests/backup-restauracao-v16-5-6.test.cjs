@@ -40,21 +40,42 @@ function fixture({ owner = 'CONTA-FICTICIA', admin = false } = {}) {
             assert.equal(mode, 'readwrite');
             assert.deepEqual(names, ['audits', 'evidence', 'conflicts']);
             const pending = { audits: [], evidence: [], conflicts: [] };
+            const updates = { audits: [], evidence: [], conflicts: [] };
             const ids = { audits: 'auditId', evidence: 'evidenceId', conflicts: 'conflictId' };
+            let aborted = false;
             const tx = {
+              abort() { aborted = true; tx.onabort?.(); },
               objectStore(name) {
-                return { add(record) {
-                  const id = record[ids[name]];
-                  if ([...stores[name], ...pending[name]].some(item => item[ids[name]] === id))
-                    throw new Error('Duplicidade');
-                  pending[name].push(record);
-                } };
+                return {
+                  get(id) {
+                    const request = { result: stores[name].find(item => item[ids[name]] === id) };
+                    queueMicrotask(() => request.onsuccess?.());
+                    return request;
+                  },
+                  put(record) { updates[name].push(record); return {}; },
+                  add(record) {
+                    const id = record[ids[name]];
+                    if ([...stores[name], ...pending[name]].some(item => item[ids[name]] === id))
+                      throw new Error('Duplicidade');
+                    pending[name].push(record);
+                    return {};
+                  }
+                };
               }
             };
-            queueMicrotask(() => {
-              for (const name of names) stores[name].push(...pending[name]);
+            // Simula commit após os callbacks de leitura transacional.
+            queueMicrotask(() => queueMicrotask(() => {
+              if (aborted) return;
+              for (const name of names) {
+                for (const update of updates[name]) {
+                  const index = stores[name].findIndex(item => item[ids[name]] === update[ids[name]]);
+                  if (index < 0) throw new Error('Atualização sem registro');
+                  stores[name][index] = update;
+                }
+                stores[name].push(...pending[name]);
+              }
               tx.oncomplete?.();
-            });
+            }));
             return tx;
           }
         };
@@ -169,7 +190,7 @@ test('o frontend expõe apenas restauração manual e mantém cache compatível'
   const app = read('audit-app.js');
   assert.match(html, /id="restoreAuditBackupBtn"/);
   assert.match(html, /audit-restore\.js/);
-  assert.match(sw, /campus-auditoria-v16-5-8/);
+  assert.match(sw, /campus-auditoria-v16-5-9/);
   assert.match(sw, /\.\/audit-restore\.js/);
   assert.match(app, /restoreBackupButton\.hidden = !?false/);
 });
@@ -214,4 +235,120 @@ test('prévia forjada não evita a conferência do ZIP original', async () => {
   const result = await f.context.AUDIT_RESTORE.restore(archive, fake);
   assert.equal(result.imported, 1);
   assert.equal(f.stores.audits[0].auditId, f.manifest.audits[0].auditId);
+});
+
+test('auditoria já existente recebe fotografia faltante sem modificar a coleta', async () => {
+  const f = fixture();
+  const previous = clone(f.manifest.audits[0]);
+  previous.updatedAt = '2026-11-24T13:00:00Z';
+  previous.data.identification.inspector = 'DADO FICTÍCIO PARA TESTE PRESERVADO';
+  f.stores.audits.push(previous);
+  const result = await f.context.AUDIT_RESTORE.restore(await f.zip());
+  assert.equal(result.imported, 0);
+  assert.equal(result.ignored, 1);
+  assert.equal(result.photos, 1);
+  assert.equal(f.stores.audits.length, 1);
+  assert.equal(f.stores.audits[0].data.identification.inspector,
+    previous.data.identification.inspector);
+  assert.equal(f.stores.audits[0].updatedAt, previous.updatedAt);
+  assert.equal(f.stores.audits[0].syncState, 'CONFLICT');
+  assert.equal(f.stores.audits[0].restoreReviewRequired, true);
+  assert.equal(f.stores.evidence.length, 1);
+  assert.deepEqual([...new Uint8Array(await f.stores.evidence[0].blob.arrayBuffer())], [...f.photoBytes]);
+});
+
+test('evidência existente não é substituída por cópia do ZIP', async () => {
+  const f = fixture();
+  f.stores.audits.push(clone(f.manifest.audits[0]));
+  f.stores.evidence.push({
+    evidenceId: 'EVIDENCIA-FICTICIA', auditId: 'AUDIT-FICTICIA',
+    blob: new Blob([new Uint8Array([9, 8, 7])]), description: 'FOTO ANTERIOR'
+  });
+  const result = await f.context.AUDIT_RESTORE.restore(await f.zip());
+  assert.equal(result.imported, 0);
+  assert.equal(result.photos, 0);
+  assert.equal(f.stores.evidence.length, 1);
+  assert.equal(f.stores.evidence[0].description, 'FOTO ANTERIOR');
+  assert.deepEqual([...new Uint8Array(await f.stores.evidence[0].blob.arrayBuffer())], [9, 8, 7]);
+});
+
+test('foto sem referência em auditoria existente não é anexada por engano', async () => {
+  const f = fixture();
+  const existing = clone(f.manifest.audits[0]);
+  existing.evidenceIds = [];
+  f.stores.audits.push(existing);
+  const result = await f.context.AUDIT_RESTORE.restore(await f.zip());
+  assert.equal(result.photos, 0);
+  assert.equal(f.stores.evidence.length, 0);
+  assert.deepEqual(f.stores.audits[0], existing);
+});
+
+test('divergência de ambiente em auditoria já existente cancela recuperação de foto', async () => {
+  const f = fixture();
+  const existing = clone(f.manifest.audits[0]);
+  existing.environmentId = 'AMBIENTE-FICTICIO-DIFERENTE';
+  f.stores.audits.push(existing);
+  await assert.rejects(f.context.AUDIT_RESTORE.restore(await f.zip()), /diverge do backup/);
+  assert.equal(f.stores.evidence.length, 0);
+  assert.equal(f.stores.audits[0].environmentId, 'AMBIENTE-FICTICIO-DIFERENTE');
+});
+
+test('proprietário de evidência não pode divergir do proprietário da auditoria', async () => {
+  const f = fixture(), wrong = clone(f.manifest);
+  wrong.evidence[0].ownerId = 'OUTRA-CONTA-FICTICIA';
+  await assert.rejects(f.context.AUDIT_RESTORE.inspect(await f.zip(wrong)), /proprietário divergente/);
+  assert.equal(f.stores.audits.length, 0);
+});
+
+test('caminho de foto não pode ser trocado por caminho de outra evidência', async () => {
+  const f = fixture(), wrong = clone(f.manifest);
+  wrong.evidence[0].archivePath = 'fotografias/AUDIT-FICTICIA/OUTRA-EVIDENCIA.jpg';
+  const archive = await f.zip(wrong, [{ name: wrong.evidence[0].archivePath, blob: new Blob([f.photoBytes]) }]);
+  await assert.rejects(f.context.AUDIT_RESTORE.inspect(archive), /vinculado ao ID incorreto/);
+  assert.equal(f.stores.audits.length, 0);
+});
+
+test('edição local durante abertura do IndexedDB é preservada pela transação', async () => {
+  const f = fixture();
+  const previous = clone(f.manifest.audits[0]);
+  f.stores.audits.push(previous);
+  const open = f.context.AUDIT_STORAGE.openDatabase;
+  f.context.AUDIT_STORAGE.openDatabase = async () => {
+    f.stores.audits[0].data.identification.inspector =
+      'DADO FICTÍCIO PARA TESTE ALTERADO DURANTE RESTAURAÇÃO';
+    return open();
+  };
+  const result = await f.context.AUDIT_RESTORE.restore(await f.zip());
+  assert.equal(result.photos, 1);
+  assert.equal(f.stores.audits[0].data.identification.inspector,
+    'DADO FICTÍCIO PARA TESTE ALTERADO DURANTE RESTAURAÇÃO');
+  assert.equal(f.stores.audits[0].restoreReviewRequired, true);
+  assert.equal(f.stores.audits[0].syncState, 'CONFLICT');
+});
+
+test('conflito já existente conserva sua explicação ao recuperar fotografia', async () => {
+  const f = fixture();
+  const existing = clone(f.manifest.audits[0]);
+  existing.syncState = 'CONFLICT';
+  existing.syncError = 'DADO FICTÍCIO PARA TESTE: conflito anterior';
+  f.stores.audits.push(existing);
+  await f.context.AUDIT_RESTORE.restore(await f.zip());
+  assert.equal(f.stores.audits[0].syncError, existing.syncError);
+  assert.equal(f.stores.audits[0].restoreReviewRequired, true);
+});
+
+test('metadados sem bytes não colocam auditoria existente em conflito', async () => {
+  const f = fixture();
+  const original = clone(f.manifest.audits[0]);
+  original.syncState = 'SYNCED';
+  f.stores.audits.push(original);
+  const manifest = clone(f.manifest);
+  manifest.evidence[0].hasLocalPhoto = false;
+  delete manifest.evidence[0].archivePath;
+  const result = await f.context.AUDIT_RESTORE.restore(await f.zip(manifest, []));
+  assert.equal(result.imported, 0);
+  assert.equal(result.photos, 0);
+  assert.equal(f.stores.evidence.length, 0);
+  assert.equal(f.stores.audits[0].syncState, 'SYNCED');
+  assert.equal(f.stores.audits[0].restoreReviewRequired, undefined);
 });
