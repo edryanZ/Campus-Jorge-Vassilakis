@@ -21,3 +21,6 @@ A branch v16.5.8 adiciona ao `audit-storage.js` proteção de concorrência por 
 
 
 A v16.5.9 na branch de testes acrescenta `saveEvidenceWithAudit` (transação `audits` + `evidence` + `conflicts`) e `readBackupSnapshot` (leitura atômica de três stores), integra recuperação do ZIP v16.5.7 e inclui `saveRecoveredEvidence` (somente se Blob ausente, conferindo propriedade e referência dentro da transação). O `audit-remote.js` valida SHA-256/tamanho/caminho antes do download autenticado e só envia evidências pertencentes a `audit.evidenceIds`. O histórico fornece ação explícita para baixar fotos ausentes. Cache PWA: `campus-auditoria-v16-5-9-fotografias-integrais`. Esta integração permanece sem homologação em navegador/Android.
+
+
+A branch v16.5.10 implementa isolamento de sessões no `audit-app.js`: máscara síncrona das superfícies privadas, persistência posterior, cópia temporária em memória quando o IndexedDB falha e recuperação apenas pelo mesmo editor autenticado. O `audit-remote.js` limita cache de ADMIN offline, revalida perfis e cancela envios pendentes quando o usuário muda, sem cancelar em eventos repetidos da mesma conta. As políticas RLS e RPC foram auditadas somente para leitura; a produção não foi alterada. Cache PWA: `campus-auditoria-v16-5-10-acesso-privado`.
