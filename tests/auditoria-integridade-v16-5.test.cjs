@@ -129,12 +129,14 @@ test('backup preserva fotografias próprias e não exporta registros privados de
     },
     AUDIT_STORAGE:{
       async getDeviceId(){return 'DEVICE-A'},
-      async listAudits(){return [a,b,old]},
-      async listEvidence(){return [
-        {evidenceId:'FOTO-A',auditId:a.auditId,mimeType:'image/jpeg',blob:new Blob([new Uint8Array([9,8,7])]),syncState:'LOCAL_ONLY'},
-        {evidenceId:'FOTO-B',auditId:b.auditId,blob:new Blob([new Uint8Array([4,5])]),syncState:'LOCAL_ONLY'}
-      ]},
-      async listConflicts(){return []}
+      async readBackupSnapshot(){return {
+        audits:[a,b,old],
+        evidence:[
+          {evidenceId:'FOTO-A',auditId:a.auditId,mimeType:'image/jpeg',blob:new Blob([new Uint8Array([9,8,7])]),syncState:'LOCAL_ONLY'},
+          {evidenceId:'FOTO-B',auditId:b.auditId,blob:new Blob([new Uint8Array([4,5])]),syncState:'LOCAL_ONLY'}
+        ],
+        conflicts:[]
+      }}
     }
   };
   vm.runInNewContext(read('audit-backup.js'),context);
