@@ -174,3 +174,11 @@ Relatório complementar: `docs/revisao-sincronizacao-v16-2-2026-10-28.md`.
 - Validada a sintaxe dos 13 módulos JavaScript, a presença dos arquivos da aplicação e a atualização do cache PWA.
 - Correções adicionais: manifesto de backup usa o tamanho real do Blob, ZIPs antigos sem tamanho de fotografia são recuperáveis com CRC confirmado, e o ZIP é revalidado após confirmação do usuário. Teste de acesso atualizado para só iniciar sincronização após autorização.
 - Consulte `docs/etapa-5-homologacao-v16-5-6-20261124.md` para critérios de teste, limites e cuidados.
+
+## 01/12/2026 — Prioridade 1: proteção preventiva e reativação do Supabase
+
+- Detectado projeto Supabase `ebzsxyxuezugfaumyorn` inativo. Solicitada reativação, com retorno a `ACTIVE_HEALTHY`. Sem alteração de registros, SQL ou configurações de produção.
+- Contagens verificadas após retorno: três auditorias, 44 revisões, uma evidência, um arquivo Storage, dois perfis, zero solicitações. Nenhum vínculo órfão entre evidências/revisões e auditorias, nem entre evidência e Storage.
+- Criados gerador de backup criptografado `scripts/backup_seguro_cjv.py`, dez testes locais (passaram) e procedimento de execução/recuperação externa. Operação falha quando falta qualquer objeto do Storage ou quando banco muda durante o dump.
+- A cópia real do banco ainda exige credenciais locais autorizadas e guarda do segredo fora do Git; apenas o plano, o script e seus testes foram produzidos. Não afirmar que a exportação está concluída.
+- Atenção: registro de migrações do Supabase contém quatro entradas, enquanto o Git traz seis arquivos de migração, em razão de duas alterações posteriores não registradas. Não reaplicar migrações antigas automaticamente.
