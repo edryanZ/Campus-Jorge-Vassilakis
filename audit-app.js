@@ -1574,6 +1574,12 @@ const AUDIT_APP = (() => {
       // Não tentar novamente em loop para uma conta realmente não aprovada.
       accessRecoveryNeeded = !access || Boolean(access.offline);
       window.dispatchEvent(new CustomEvent('audit:access-updated', { detail: { authorized: Boolean(access?.canAudit) } }));
+      if (!access?.canAudit) {
+        // A conta segue autenticada, mas perdeu a permissão de auditar.
+        // Retirar imediatamente formulários/históricos privados de exibição.
+        await hidePrivateEditorBeforeAccountChange();
+        if (generation !== authGeneration) return;
+      }
       if (access?.canAudit) {
         exportBackupButton.hidden = false;
         restoreBackupButton.hidden = false;
@@ -1584,6 +1590,20 @@ const AUDIT_APP = (() => {
         if (access.admin && !access.offline) {
           loadAccessRequests();
           loadAuditParticipationRequests();
+        }
+        if (quarantinedPrivateDraft?.editorId === user.id) {
+          try {
+            const recovered = await retryQuarantinedDraft(user);
+            if (generation !== authGeneration) return;
+            if (recovered) authStatus.textContent +=
+              ' A gravação que falhou antes da troca de conta foi recuperada neste dispositivo.';
+          } catch (saveError) {
+            if (generation !== authGeneration) return;
+            authStatus.className = 'auth-status is-error';
+            authStatus.textContent = 'Há alterações de uma troca de conta que ainda não puderam ser salvas neste dispositivo. ' +
+              'Mantenha esta aba aberta e libere espaço; não limpe os dados do navegador.';
+            console.warn('[AuditAuth] Gravação em quarentena não recuperada:', saveError);
+          }
         }
       } else {
         authStatus.className = 'auth-status';
@@ -1606,8 +1626,12 @@ const AUDIT_APP = (() => {
   // Quando o projeto reativa não há evento 'online': renovar autorização ao voltar
   // à aba, somente para falha temporária e sem repetir consultas constantemente.
   async function recoverTemporaryAccess() {
-    if (!accessRecoveryNeeded || accessRecoveryInFlight || !navigator.onLine ||
-        !currentSessionUserId || Date.now() - lastAccessRecoveryAttempt < 15000) return;
+    // Revalidar tanto a conexão recuperada quanto permissões que podem
+    // ter sido revogadas enquanto a aba estava oculta.
+    const recheckNeeded = accessRecoveryNeeded || Boolean(currentAccess?.canAudit);
+    const cooldown = accessRecoveryNeeded ? 15000 : 60000;
+    if (!recheckNeeded || accessRecoveryInFlight || !navigator.onLine ||
+        !currentSessionUserId || Date.now() - lastAccessRecoveryAttempt < cooldown) return;
     accessRecoveryInFlight = true;
     lastAccessRecoveryAttempt = Date.now();
     const expectedUserId = currentSessionUserId;
@@ -1811,13 +1835,20 @@ const AUDIT_APP = (() => {
   }
 
   signOutButton.addEventListener('click', async () => {
+    if (signOutButton.disabled) return;
+    signOutButton.disabled = true;
     try {
       await hidePrivateEditorBeforeAccountChange();
       await AUDIT_REMOTE.signOut();
       await setAuthState(null, 'Sessão encerrada. Nenhuma auditoria local foi apagada.');
     } catch (error) {
       authStatus.className = 'auth-status is-error';
-      authStatus.textContent = `Falha ao sair: ${error.message || error}`;
+      authStatus.textContent = 'Não foi possível confirmar a gravação ou encerrar a sessão. ' +
+        'Se a gravação falhou, os dados privados permanecem ocultos. ' +
+        'Não limpe o navegador; tente novamente na conta original. ' +
+        String(error?.message || error);
+    } finally {
+      signOutButton.disabled = false;
     }
   });
   syncNowButton.addEventListener('click', async () => {
@@ -2113,37 +2144,44 @@ const AUDIT_APP = (() => {
   });
   window.addEventListener('online', () => { if (!modal.hidden) saveState.textContent = 'Conexão restabelecida · sincronização será tentada'; });
   window.addEventListener('offline', () => { if (!modal.hidden) saveState.textContent = 'Modo offline · dados permanecem salvos neste dispositivo'; });
-  // Registrar o listener depois da inicialização da Central de Auditorias:
-  // uma sessão trocada não pode manter a lista privada de outra conta visível.
+  // Login, logout, renovação de token e revogação não podem manter
+  // dados privados de um usuário anterior expostos no navegador.
   let currentSessionUserId = null;
-  AUDIT_REMOTE.onAuthStateChange(async (_event, user) => {
+  let authEventSerial = 0;
+  AUDIT_REMOTE.onAuthStateChange(async (event, user) => {
     const nextUserId = user?.id || null;
-    if (_event === 'TOKEN_REFRESHED' && nextUserId === currentSessionUserId &&
-        currentAccess?.canAudit) return; // Não recarregar UI e listas a cada token.
-    if (currentSessionUserId && currentSessionUserId !== nextUserId) {
-      ++authGeneration; // Invalida requisições administrativas ainda pendentes.
-      currentAccess = null;
-      adminPanel.hidden = true;
-      adminList.replaceChildren();
-      participationList.replaceChildren();
-      clearTimeout(centerSearchTimer);
-      ++centerRequestId;
-      centerRecords = [];
-      centerResults.replaceChildren();
-      centerModal.hidden = true;
-      centerIsAdmin = false;
-      centerCanAudit = false;
-    }
+    const identityChanged = currentSessionUserId !== nextUserId ||
+      event === 'SIGNED_OUT';
+    const serial = ++authEventSerial;
     currentSessionUserId = nextUserId;
-    try {
-      if (editorUserId && nextUserId !== editorUserId) {
-        await hidePrivateEditorBeforeAccountChange();
-      }
-    } catch (error) {
-      showLocalSaveError(error);
-      console.warn('[AuditAuth] Falha ao preservar o editor durante a troca de conta.', error);
+    if (event === 'TOKEN_REFRESHED' && !identityChanged &&
+        currentAccess?.canAudit) {
+      // Um token renovado não comprova que a autorização no perfil continua
+      // válida. Revalidar ao voltar à aba (limitado para não gerar excesso).
+      recoverTemporaryAccess().catch(error =>
+        console.warn('[AuditAuth] Revalidação após renovar token:', error));
+      return;
     }
-    setAuthState(user).catch(error => console.error('[Auth]', error));
+    let saveError = null;
+    if (identityChanged) {
+      ++authGeneration; // Descarta respostas antigas de ADMIN/AUDITOR.
+      currentAccess = null;
+      authStatus.textContent = 'Sessão alterada · protegendo informações privadas…';
+      try {
+        // O formulário e os dados privados são ocultados SINCRONAMENTE antes
+        // de qualquer espera por IndexedDB ou pelo Supabase.
+        await hidePrivateEditorBeforeAccountChange();
+      } catch (error) {
+        saveError = error;
+        console.warn('[AuditAuth] Ocultei a interface, mas o salvamento não foi confirmado:', error);
+      }
+    }
+    if (serial !== authEventSerial || currentSessionUserId !== nextUserId) return;
+    const warning = saveError
+      ? 'A sessão mudou e a tela privada foi ocultada, mas a última gravação local falhou. Não feche nem limpe o navegador; retorne à conta original para tentar recuperar.'
+      : '';
+    setAuthState(user, warning, { forceRefresh: identityChanged })
+      .catch(error => console.error('[Auth]', error));
   });
 
   AUDIT_STORAGE.openDatabase().catch(error => console.error('[AuditStorage]', error));
