@@ -870,6 +870,7 @@ const AUDIT_APP = (() => {
       ${stepIndex === 0 && !AUDIT_SYNC_CORE.hasCollectedAnswers(audit)
         ? '<p class="audit-note">Ainda não há respostas de coleta neste rascunho. A data e a hora podem ter sido preenchidas automaticamente. Se você já preencheu dados em outra ocasião, consulte o histórico antes de continuar.</p>'
         : ''}
+      <p class="audit-note">Situação: ${escapeHtml(statusLabel(audit.status))} · ${escapeHtml(syncLabel(audit.syncState))}. Salvar ou sincronizar não conclui a revisão.</p>
       <form id="auditForm" class="audit-form">${stepMarkup(step.id)}${sectionChecklist}</form>
       <nav class="audit-nav">
         <button type="button" class="audit-secondary" data-prev ${stepIndex === 0 ? 'disabled' : ''}>Voltar</button>
@@ -910,9 +911,11 @@ const AUDIT_APP = (() => {
     if (type === 'select') return `<label><span>${label}</span><select name="${name}"><option value="">Selecione</option>${options}</select></label>`;
     if (type === 'textarea') return `<label class="full"><span>${label}</span><textarea name="${name}" rows="3"></textarea></label>`;
     const measuredValues = ['temperature', 'noiseDb', 'lux', 'installedPower', 'estimatedConsumption'];
+    const bounds = { temperature: ' min="-50" max="70"', noiseDb: ' min="0" max="200"',
+      lux: ' min="0" max="200000"' };
     const numeric = type === 'number'
       ? (measuredValues.includes(name)
-          ? ` step="any"${name === 'temperature' ? '' : ' min="0"'} inputmode="decimal"`
+          ? ` step="any"${bounds[name] || ' min="0"'} inputmode="decimal"`
           : ' step="1" min="0" inputmode="numeric"')
       : '';
     return `<label><span>${label}</span><input name="${name}" type="${type}"${numeric} /></label>`;
@@ -994,6 +997,21 @@ const AUDIT_APP = (() => {
   function navigate(delta) {
     if (!audit || localEditingBlockedId === audit.auditId) return;
     captureForm();
+    // O rascunho continua salvo com erros para não perder o trabalho.
+    // Ao avançar, pedir correção de valores impossíveis ou incoerentes.
+    if (delta > 0) {
+      const step = AUDIT_DATA.STEPS[stepIndex].id;
+      const issues = AUDIT_VALIDATION.sectionErrors(step, audit.data?.[step]);
+      if (issues.length) {
+        saveState.textContent = '⚠ Confira os valores: ' + issues[0].message;
+        const field = issues[0].field && content.querySelector('#auditForm')
+          ?.querySelector(`[name="${issues[0].field}"]`);
+        field?.focus?.();
+        window.alert('Os dados continuam salvos como rascunho. Corrija antes de avançar:\n\n' +
+          issues.slice(0, 5).map(item => '• ' + item.message).join('\n'));
+        return;
+      }
+    }
     const nextStep = Math.max(0, Math.min(AUDIT_DATA.STEPS.length - 1, stepIndex + delta));
     if (nextStep === stepIndex) return;
     stepIndex = nextStep;
@@ -1021,12 +1039,18 @@ const AUDIT_APP = (() => {
     }
     const priority = content.querySelector('[name="ncPriority"]')?.value;
     if (!AUDIT_DATA.PRIORITIES.includes(priority)) return;
+    const deadline = content.querySelector('[name="ncDeadline"]')?.value || '';
+    if (deadline && !AUDIT_VALIDATION.validLocalDate(deadline)) {
+      window.alert('Informe um prazo sugerido válido ou deixe o campo em branco.');
+      content.querySelector('[name="ncDeadline"]')?.focus();
+      return;
+    }
     audit.nonConformities.push({
       nonConformityId: uid('NC'), category, description,
       location: content.querySelector('[name="ncLocation"]')?.value.trim() || '',
       recommendation: content.querySelector('[name="ncRecommendation"]')?.value.trim() || '',
       priority,
-      suggestedDeadline: content.querySelector('[name="ncDeadline"]')?.value || '',
+      suggestedDeadline: deadline,
       status: 'OPEN', evidenceIds: []
     });
     // Os campos são apenas um formulário temporário de inclusão. Não
@@ -1287,9 +1311,12 @@ const AUDIT_APP = (() => {
     captureForm();
     const validation = AUDIT_VALIDATION.review(audit);
     if (!validation.valid) {
-      saveState.textContent = '⚠ Auditoria não concluída: falta revisar ou registrar informações.';
-      window.alert('A auditoria permanece como rascunho.\n\n' +
-        validation.errors.map(item => '• ' + item.message).join('\n'));
+      saveState.textContent = '⚠ Auditoria ainda não concluída: ' + validation.errors.length + ' pendência(s) de validação.';
+      const displayed = validation.errors.slice(0, 12);
+      window.alert('A auditoria permanece como rascunho e nenhuma resposta foi descartada.\n\n' +
+        displayed.map(item => '• ' + item.message).join('\n') +
+        (validation.errors.length > displayed.length
+          ? `\n... e mais ${validation.errors.length - displayed.length} pendência(s).\nRevise todas as etapas.` : ''));
       const missingIndex = AUDIT_DATA.STEPS.findIndex(step => step.id === validation.firstStep);
       if (missingIndex >= 0) stepIndex = missingIndex;
       scheduleSave(true);
