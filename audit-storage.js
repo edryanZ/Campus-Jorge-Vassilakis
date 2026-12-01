@@ -296,6 +296,63 @@ const AUDIT_STORAGE = (() => {
     });
   }
 
+  // Fotografia baixada do Storage: não substituir blobs preexistentes.
+  // Confirmar o vínculo e o proprietário dentro da transação local evita
+  // recuperar arquivo de uma conta/sala que mudou durante o download.
+  async function saveRecoveredEvidence(record) {
+    const { auditId, ownerId, evidenceId, blob } = record || {};
+    if (!auditId || !ownerId || !evidenceId || !(blob instanceof Blob) ||
+        !blob.size || blob.size > 10 * 1024 * 1024)
+      throw Error('Fotografia recuperada inválida.');
+    const db = await openDatabase();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction([STORES.AUDITS, STORES.EVIDENCE], 'readwrite');
+      const auditStore = tx.objectStore(STORES.AUDITS);
+      const evidenceStore = tx.objectStore(STORES.EVIDENCE);
+      let failure = null, saved = false;
+      const readAudit = auditStore.get(auditId);
+      readAudit.onerror = () => { failure = readAudit.error; tx.abort(); };
+      readAudit.onsuccess = () => {
+        const audit = readAudit.result;
+        if (!audit || audit.ownerId !== ownerId ||
+            !Array.isArray(audit.evidenceIds) ||
+            !audit.evidenceIds.includes(evidenceId)) {
+          failure = new Error('A auditoria mudou ou não autoriza esta fotografia.');
+          tx.abort();
+          return;
+        }
+        const readPhoto = evidenceStore.get(evidenceId);
+        readPhoto.onerror = () => { failure = readPhoto.error; tx.abort(); };
+        readPhoto.onsuccess = () => {
+          const existing = readPhoto.result;
+          if (existing?.blob instanceof Blob && existing.blob.size) return;
+          if (existing && existing.auditId !== auditId) {
+            failure = new Error('Evidência local de outra auditoria: nenhum arquivo substituído.');
+            tx.abort();
+            return;
+          }
+          const updated = {
+            ...existing,
+            evidenceId, auditId,
+            nonConformityId: existing?.nonConformityId || null,
+            description: existing?.description || record.description || evidenceId,
+            createdAt: existing?.createdAt || record.createdAt || new Date().toISOString(),
+            mimeType: record.mimeType || blob.type || 'application/octet-stream',
+            size: blob.size, blob, sha256: record.sha256, storagePath: record.storagePath,
+            syncState: 'SYNCED', syncError: null,
+            remoteVerifiedAt: new Date().toISOString(),
+            lastSyncedAt: new Date().toISOString()
+          };
+          const put = evidenceStore.put(updated);
+          put.onerror = () => { failure = put.error; tx.abort(); };
+          saved = true;
+        };
+      };
+      tx.oncomplete = () => resolve({ saved });
+      tx.onabort = () => reject(failure || tx.error || Error('Recuperação da foto cancelada.'));
+    });
+  }
+
   const getEvidence = evidenceId => requestResult(STORES.EVIDENCE, 'readonly', store => store.get(evidenceId));
   const listEvidence = () => requestResult(STORES.EVIDENCE, 'readonly', store => store.getAll());
   const saveEvidence = evidence => requestResult(STORES.EVIDENCE, 'readwrite', store => store.put(structuredClone(evidence)));
@@ -511,7 +568,7 @@ const AUDIT_STORAGE = (() => {
   }
 
   return Object.freeze({
-    openDatabase, saveAudit, saveEvidenceWithAudit, readBackupSnapshot, saveRemoteAcknowledgment, saveRemoteIfClean, getAudit, listAudits, listByEnvironment, findActive, listRecoveries,
+    openDatabase, saveAudit, saveEvidenceWithAudit, saveRecoveredEvidence, readBackupSnapshot, saveRemoteAcknowledgment, saveRemoteIfClean, getAudit, listAudits, listByEnvironment, findActive, listRecoveries,
     saveEvidence, getEvidence, listEvidence, listEvidenceByAudit, listPending,
     saveConflict, getConflict, listConflicts, acknowledgeLocalConflict, evidenceManifest,
     getDeviceId, evidenceSummary
