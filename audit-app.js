@@ -313,7 +313,7 @@ const AUDIT_APP = (() => {
 
   async function showActiveDraft(record, owner, access) {
     if (!record || AUDIT_SYNC_CORE.isRecoveryAudit(record)) return;
-    if (record.localConcurrentConflict || record.restoreReviewRequired) {
+    if (record.syncState === 'CONFLICT' || record.localConcurrentConflict || record.restoreReviewRequired) {
       // Não permitir editar outra vez apenas por abrir pelo mapa:
       // o conflito deve permanecer íntegro e bloqueado até revisão.
       audit = null;
@@ -475,7 +475,8 @@ const AUDIT_APP = (() => {
         const cards = [];
         for (const item of locals) {
           const allowedResume = item.status !== AUDIT_DATA.STATUS.COMPLETED &&
-            !item.localConcurrentConflict && !item.restoreReviewRequired &&
+            item.syncState !== 'CONFLICT' && !item.localConcurrentConflict &&
+            !item.restoreReviewRequired &&
             (AUDIT_SYNC_CORE.ownerKey(item) === owner ||
              (item.ownerId == null && AUDIT_SYNC_CORE.ownerKey(item) === deviceKey));
           cards.push(`<article><strong>Este dispositivo · ${escapeHtml(statusLabel(item.status))}</strong>
@@ -503,6 +504,10 @@ const AUDIT_APP = (() => {
         }
         for (const item of recoveries.conflicts) {
           const isLocal = item.reason === 'LOCAL_CONCURRENT_EDIT';
+          const canAcknowledge = isLocal && item.resolutionState === 'UNRESOLVED' &&
+            (item.ownerId === owner ||
+             (item.ownerId == null &&
+               AUDIT_SYNC_CORE.ownerKey(item.localSnapshot || {}) === deviceKey));
           cards.push(`<article><strong>${isLocal ? 'Conflito entre abas' : 'Conflito preservado'}</strong>
             <small>${escapeHtml(isLocal
               ? 'Duas versões locais preservadas: a tentativa de outra aba não substituiu a auditoria.'
@@ -511,6 +516,10 @@ const AUDIT_APP = (() => {
               ? `<button type="button" data-conflict-current="${escapeHtml(item.conflictId)}">Ver versão preservada</button>` : ''}
             ${item.remoteSnapshot
               ? `<button type="button" data-conflict-attempt="${escapeHtml(item.conflictId)}">${isLocal ? 'Ver tentativa da outra aba' : 'Ver segunda versão'}</button>` : ''}
+            ${canAcknowledge
+              ? `<button type="button" data-conflict-ack="${escapeHtml(item.conflictId)}">Reconhecer conflito e manter versão já salva</button>`
+              : isLocal && item.resolutionState === 'ACKNOWLEDGED'
+                ? '<small>Conflito reconhecido · duas cópias mantidas no histórico</small>' : ''}
             </article>`);
         }
         const state = remoteItems === null
@@ -532,6 +541,45 @@ const AUDIT_APP = (() => {
             const snapshot = current ? entry?.localSnapshot : entry?.remoteSnapshot;
             if (snapshot && isCurrent()) renderLocalAuditDetails(snapshot, mapId,
               current ? 'conflict-current' : 'conflict-attempt');
+          }));
+        content.querySelectorAll('[data-conflict-ack]').forEach(button =>
+          button.addEventListener('click', async () => {
+            const entry = recoveries.conflicts.find(item =>
+              item.conflictId === button.dataset.conflictAck &&
+              item.reason === 'LOCAL_CONCURRENT_EDIT' &&
+              item.resolutionState === 'UNRESOLVED');
+            if (!entry) return;
+            button.disabled = true;
+            try {
+              const accessNow = await AUDIT_REMOTE.getAccess({ forceRefresh: navigator.onLine });
+              const userNow = await AUDIT_REMOTE.sessionUser();
+              const current = await AUDIT_STORAGE.getAudit(entry.sourceAuditId);
+              const deviceNow = 'LOCAL:' + await AUDIT_STORAGE.getDeviceId();
+              if (!accessNow?.canAudit || !userNow ||
+                  accessNow.userId !== userNow.id ||
+                  !current?.localConcurrentConflict ||
+                  !(current.ownerId === userNow.id ||
+                    (!current.ownerId && current.localOwnerKey === deviceNow)))
+                throw Error('Esta conta não pode reconhecer o conflito desta auditoria.');
+              if (!window.confirm(
+                'Você conferiu as duas versões? O sistema MANTERÁ a versão já salva como principal. ' +
+                'A tentativa da outra aba ficará no histórico para consulta, sem mesclagem automática. ' +
+                'Depois, confira se precisa transcrever manualmente algum campo. Confirmar esta escolha?'))
+                return;
+              if ((await AUDIT_REMOTE.sessionUser())?.id !== userNow.id)
+                throw Error('A conta mudou durante a confirmação.');
+              const result = await AUDIT_STORAGE.acknowledgeLocalConflict(
+                entry.sourceAuditId, current.mutationId ?? null);
+              window.dispatchEvent(new Event('audit:local-updated'));
+              window.alert(result.remainsBlocked
+                ? 'Cópias preservadas. Ainda há outro conflito que impede edição e sincronização.'
+                : 'Conflito reconhecido. A versão principal foi mantida. A tentativa da outra aba continua no histórico.');
+              if (isCurrent()) await openHistory(mapId);
+            } catch (error) {
+              window.alert('Não foi possível reconhecer o conflito: ' + (error.message || error));
+            } finally {
+              button.disabled = false;
+            }
           }));
         content.querySelectorAll('[data-remote-details]').forEach(button =>
           button.addEventListener('click', async () => {
