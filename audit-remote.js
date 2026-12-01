@@ -11,6 +11,7 @@ const AUDIT_REMOTE = (() => {
   const locks = new Map();
   const scheduled = new Map();
   const attempts = new Map();
+  let lastAuthUserId = null;
   let syncing = false;
   const now = () => new Date().toISOString();
   // Limita consultas remotas: falha controlada sem apagar ou recriar rascunhos.
@@ -859,9 +860,12 @@ const AUDIT_REMOTE = (() => {
     // Agendar para depois do evento evita travar login e retomada da auditoria.
     const subscription = client.auth.onAuthStateChange((event, session) => {
       const user = session?.user || null;
-      // Operações de outra identidade já agendadas não podem disparar após
-      // logout ou troca de conta. A revalidação remota continua no servidor.
-      if (event === 'SIGNED_OUT' || event === 'SIGNED_IN') cancelScheduledSyncs();
+      // SIGNED_IN também pode ocorrer com a MESMA conta, por exemplo após
+      // retornar à aba. Cancelar apenas quando a identidade realmente muda,
+      // ou no logout, para não perder sincronizações agendadas normalmente.
+      const userId = user?.id || null;
+      if (event === 'SIGNED_OUT' || userId !== lastAuthUserId) cancelScheduledSyncs();
+      lastAuthUserId = userId;
       setTimeout(() => callback(event, user), 0);
     });
     // O SDK emite INITIAL_SESSION; não consultar a sessão uma segunda vez.
