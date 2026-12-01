@@ -26,3 +26,14 @@ O ZIP local da interface **não** substitui backup do PostgreSQL, das contas, re
 ## Colisão de duas abas (prioridade 2, branch v16.5.8)
 
 O editor informa o último `mutationId` persistido e o IndexedDB compara esse valor na mesma transação que gravaria a nova auditoria. Caso outra aba tenha salvado antes, a tentativa fica em `conflicts` junto da versão anterior, a auditoria principal fica em `CONFLICT` e o editor antigo não pode continuar editando. Confirmações RPC atrasadas não eliminam essa quarentena. O histórico apresenta as duas versões em leitura, e o usuário autenticado pode reconhecer a decisão de manter a versão principal sem eliminar snapshots. Reentrada de dados da tentativa antiga é **manual**, com consentimento explícito. A alteração é apenas de metadados/snapshots locais, sem SQL de produção. A validação em navegador real ainda está pendente.
+
+
+## Prioridade 3 — Fotografia e auditoria inseparáveis na gravação
+
+Na branch v16.5.9, `saveEvidenceWithAudit` grava auditoria, vínculo e Blob na mesma transação IndexedDB. Uma falha de cota desfaz tudo; uma versão antiga de outra aba preserva a foto em quarentena `CONFLICT`. O autosave não mantém um ID provisório se o arquivo não foi gravado. A sincronização nunca envia fotografias órfãs ou em conflito e considera erro qualquer ID referenciado mas sem registro local.
+
+O backup local usa `readBackupSnapshot`, que lê auditorias, evidências e conflitos em uma transação. Inclui marcadores explícitos das linhas de evidência ausentes e informa `PARCIAL`. Um ZIP com aviso PARCIAL permite recuperar respostas, mas **não prova que todas as fotos foram preservadas**.
+
+No histórico, o proprietário autenticado pode optar por baixar fotos ausentes do Supabase Storage. A rotina confirma identificação, caminho canônico, tamanho e SHA-256, não substitui Blob local e não publica os dados. O ZIP v16.5.7 de fotos faltantes de uma auditoria já existente também é protegido por verificação de ID/proprietário e estado `CONFLICT`; esse comportamento está integrado à branch v16.5.9.
+
+Leia `docs/seguranca/prioridade-3-fotografias-backup-20261201.md`. Ainda é obrigatório testar tudo em navegador e Android reais antes de usar em coleta.
