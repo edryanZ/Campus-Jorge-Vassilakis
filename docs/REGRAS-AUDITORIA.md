@@ -13,3 +13,7 @@ Antes de alterar a gravação, executar testes de fechamento, foto pendente, con
 
 ## Concorrência local
 Não deixar uma aba desatualizada substituir respostas da outra aba. Antes de salvar ou concluir, comparar a mutação persistida e a esperada. Em divergência, preservar os snapshots das duas edições em uma única transação, não enviar para o Supabase automaticamente e bloquear o editor antigo. O auditor pode conferir as duas cópias no histórico e reconhecer expressamente que quer manter a versão principal. Isso **não** equivale a mesclar automaticamente dados: campos adicionais devem ser transcritos com revisão humana. A operação nunca deve apagar registros de conflito.
+
+
+## Autorização e edição compartilhada — prioridade 4
+O cache de autorização offline pode permitir apenas a continuidade da coleta local previamente autorizada, nunca funções ADMIN. A revogação online é decidida pelo banco e revalidada ao retornar à aba. Como o dispositivo sem conexão não recebe revogação instantânea, não alegar acesso revogado em tempo real sobre dados já armazenados localmente. Login não deve disparar envio pendente antes da confirmação da sessão e identidade; operações agendadas da conta anterior devem ser canceladas ao mudar de usuário. Colaboração precisa manter ID do proprietário e exigir a RPC com participação APPROVED; funções de ADMIN exigem perfil ativo com role ADMIN no servidor.
