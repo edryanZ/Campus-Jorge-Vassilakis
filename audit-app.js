@@ -2291,7 +2291,12 @@ const AUDIT_APP = (() => {
   // Persistência antecipada quando a página perde visibilidade.
   function persistOnBackground() {
     if (!audit || modal.hidden || audit.status === AUDIT_DATA.STATUS.COMPLETED) return;
-    if (content.querySelector('#auditForm')) captureForm();
+    if (content.querySelector('#auditForm') && captureForm() === false) {
+      // O navegador pode ser suspenso antes de uma correção. Não substituir
+      // o último snapshot válido por uma cadeia numérica vazia.
+      console.warn('[AuditLocalSave] Número inválido ainda exibido; última medição válida mantida.');
+      return;
+    }
     clearTimeout(saveTimer);
     saveNow({ scheduleRemote: false }).catch(showLocalSaveError);
   }
