@@ -968,6 +968,25 @@ const AUDIT_APP = (() => {
     console.error('[AuditLocalSave]', error);
   }
 
+  async function protectConcurrentEditor(error, attemptedSnapshot = audit) {
+    if (error?.code !== 'LOCAL_CONCURRENT_EDIT' || !audit ||
+        audit.auditId !== attemptedSnapshot?.auditId) return false;
+    const conflict = await AUDIT_STORAGE.getConflict(error.conflictId);
+    if (!conflict) throw Error('A cópia local de conflito não foi encontrada.');
+    // Se houve digitação após o snapshot da transação, preservar a versão
+    // MAIS RECENTE antes de fechar os controles.
+    conflict.remoteSnapshot = structuredClone(attemptedSnapshot);
+    await AUDIT_STORAGE.saveConflict(conflict);
+    isDirty = false;
+    clearTimeout(saveTimer);
+    localEditingBlockedId = audit.auditId;
+    content.innerHTML = '<div class="audit-empty"><h3>Edição simultânea identificada</h3>' +
+      '<p>Outra aba salvou esta auditoria. A versão já existente e a tentativa desta aba foram preservadas como conflito, sem sobrescrever respostas.</p>' +
+      '<p>Feche este formulário e consulte o conflito no Centro de Auditorias antes de continuar.</p></div>';
+    window.dispatchEvent(new Event('audit:local-updated'));
+    return true;
+  }
+
   function scheduleSave(immediate = false) {
     clearTimeout(saveTimer);
     saveState.textContent = 'Salvando…';
@@ -1009,22 +1028,7 @@ const AUDIT_APP = (() => {
     } catch (error) {
       if (error?.code === 'LOCAL_CONCURRENT_EDIT' && audit?.auditId === snapshot.auditId) {
         try {
-          // Se o usuário digitou enquanto o salvamento trabalhava, atualizar
-          // a cópia do conflito ANTES de permitir fechar o formulário.
-          const conflict = await AUDIT_STORAGE.getConflict(error.conflictId);
-          if (!conflict) throw Error('A cópia do conflito não foi encontrada.');
-          conflict.remoteSnapshot = structuredClone(audit);
-          await AUDIT_STORAGE.saveConflict(conflict);
-          isDirty = false;
-          clearTimeout(saveTimer);
-          // Substituir todos os controles do formulário para impedir que
-          // outra edição invalide a cópia segura. O botão de fechar do modal
-          // permanece disponível; não apagar os dados armazenados.
-          localEditingBlockedId = audit.auditId;
-          content.innerHTML = '<div class="audit-empty"><h3>Edição simultânea identificada</h3>' +
-            '<p>Outra aba salvou esta auditoria. A versão já existente e a tentativa desta aba foram preservadas como conflito, sem sobrescrever respostas.</p>' +
-            '<p>Feche este formulário e consulte o conflito no Centro de Auditorias antes de continuar.</p></div>';
-          window.dispatchEvent(new Event('audit:local-updated'));
+          await protectConcurrentEditor(error, audit);
         } catch (preservationError) {
           error = Object.assign(new Error(
             'Não foi possível confirmar a cópia atualizada do conflito. Mantenha esta tela aberta até fazer uma cópia segura.'),
@@ -1108,11 +1112,23 @@ const AUDIT_APP = (() => {
       if (!isCurrentCompletion()) return;
     } catch (error) {
       if (!isCurrentCompletion()) return;
+      // Também proteger a tentativa de conclusão: não pode sobrescrever
+      // uma edição salva na outra aba ou desaparecer sem cópia recuperável.
+      const attemptedCompletion = structuredClone(audit);
       audit.status = previousStatus;
       audit.completedAt = previousCompletedAt;
       isDirty = true;
+      if (error?.code === 'LOCAL_CONCURRENT_EDIT') {
+        try {
+          await protectConcurrentEditor(error, attemptedCompletion);
+        } catch (preservationError) {
+          error = Object.assign(new Error(
+            'Não foi possível confirmar a cópia da conclusão em conflito. Não feche o navegador.'),
+            { cause: preservationError });
+        }
+      }
       showLocalSaveError(error);
-      window.alert('Não foi possível gravar a conclusão neste dispositivo. A auditoria não será fechada.');
+      window.alert('Não foi possível gravar a conclusão nesta versão da auditoria. A auditoria principal não será finalizada; confira a cópia em conflito antes de continuar.');
       return;
     }
     isDirty = false;
