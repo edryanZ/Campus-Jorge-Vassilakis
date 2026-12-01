@@ -173,6 +173,129 @@ const AUDIT_STORAGE = (() => {
     });
   }
 
+  // Fotografia e ID no manifesto da auditoria: uma única transação.
+  // Uma queda de energia, falha de cota ou corrida entre abas não pode
+  // criar uma foto sem vínculo ou um vínculo sem seus bytes.
+  async function saveEvidenceWithAudit(record, evidence, options = {}) {
+    const audit = normalizeAudit(record);
+    const photo = structuredClone(evidence);
+    if (!audit.auditId || !photo.evidenceId || photo.auditId !== audit.auditId ||
+        !(photo.blob instanceof Blob) || !photo.blob.size ||
+        !Array.isArray(audit.evidenceIds) ||
+        audit.evidenceIds.filter(id => id === photo.evidenceId).length !== 1)
+      throw new Error('Fotografia inválida ou ID não vinculado à auditoria.');
+    const db = await openDatabase();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction([STORES.AUDITS, STORES.EVIDENCE, STORES.CONFLICTS], 'readwrite');
+      const auditStore = tx.objectStore(STORES.AUDITS);
+      const evidenceStore = tx.objectStore(STORES.EVIDENCE);
+      const conflictStore = tx.objectStore(STORES.CONFLICTS);
+      let failure = null, result = null;
+      function abort(message, code = 'LOCAL_EVIDENCE_INVALID') {
+        failure = Object.assign(new Error(message), { code });
+        tx.abort();
+      }
+      const existingRequest = auditStore.get(audit.auditId);
+      existingRequest.onerror = () => { failure = existingRequest.error; tx.abort(); };
+      existingRequest.onsuccess = () => {
+        const existing = existingRequest.result;
+        if (!existing) {
+          abort('O rascunho original não está mais salvo no dispositivo. A fotografia não foi anexada.');
+          return;
+        }
+        if (existing.status === AUDIT_DATA.STATUS.COMPLETED ||
+            audit.status === AUDIT_DATA.STATUS.COMPLETED ||
+            existing.environmentId !== audit.environmentId ||
+            (existing.ownerId || null) !== (audit.ownerId || null) ||
+            (existing.localOwnerKey || null) !== (audit.localOwnerKey || null)) {
+          abort('Fotografia não adicionada: auditoria concluída ou identificação divergente.');
+          return;
+        }
+        const existingRefs = Array.isArray(existing.evidenceIds) ? existing.evidenceIds : [];
+        if (existingRefs.includes(photo.evidenceId) ||
+            !existingRefs.every(id => audit.evidenceIds.includes(id))) {
+          abort('A fotografia está repetida ou sua versão não preserva as evidências anteriores.');
+          return;
+        }
+        const request = evidenceStore.get(photo.evidenceId);
+        request.onerror = () => { failure = request.error; tx.abort(); };
+        request.onsuccess = () => {
+          if (request.result) {
+            abort('Já existe uma evidência com este identificador. Nenhum arquivo foi substituído.');
+            return;
+          }
+          const expectedMutation = options.expectedMutationId ?? null;
+          const outdated = (existing.mutationId ?? null) !== expectedMutation ||
+            Boolean(existing.localConcurrentConflict);
+          if (outdated) {
+            const conflictId = 'CONFLICT-LOCAL_CONCURRENT_EDIT-' + audit.auditId + '-' +
+              (crypto.randomUUID?.() || (Date.now() + '-' + Math.random().toString(36).slice(2)));
+            failure = Object.assign(new Error(
+              'Outra aba editou a auditoria. A fotografia e a tentativa foram preservadas para conferência.'
+            ), { code: 'LOCAL_CONCURRENT_EDIT', conflictId });
+            // A foto fica localmente guardada, mas NÃO é enviada ao servidor até
+            // reconciliação. O snapshot do conflito referencia o seu evidenceId.
+            const parked = { ...photo, syncState: 'CONFLICT',
+              syncError: 'Fotografia anexada em uma aba desatualizada; revisar vínculo.' };
+            const conflict = {
+              conflictId, sourceAuditId: audit.auditId, environmentId: audit.environmentId,
+              ownerId: audit.ownerId || existing.ownerId || null,
+              reason: 'LOCAL_CONCURRENT_EDIT', resolutionState: 'UNRESOLVED',
+              createdAt: new Date().toISOString(), localSnapshot: structuredClone(existing),
+              remoteSnapshot: structuredClone(audit), evidenceManifest: [{
+                evidenceId: photo.evidenceId, auditId: photo.auditId,
+                mimeType: photo.mimeType || photo.blob.type, size: photo.blob.size,
+                syncState: 'CONFLICT'
+              }]
+            };
+            const addPhoto = evidenceStore.add(parked);
+            addPhoto.onerror = () => { failure = addPhoto.error; tx.abort(); };
+            const addConflict = conflictStore.add(conflict);
+            addConflict.onerror = () => { failure = addConflict.error; tx.abort(); };
+            const flag = auditStore.put({
+              ...existing, syncState: 'CONFLICT', localConcurrentConflict: true,
+              syncError: 'Edição simultânea com fotografia preservada para revisão.'
+            });
+            flag.onerror = () => { failure = flag.error; tx.abort(); };
+            return;
+          }
+          audit.serverRevision = Math.max(Number(audit.serverRevision || 0),
+            Number(existing.serverRevision || 0));
+          const savePhoto = evidenceStore.add(photo);
+          savePhoto.onerror = () => { failure = savePhoto.error; tx.abort(); };
+          const saveAudit = auditStore.put(audit);
+          saveAudit.onerror = () => { failure = saveAudit.error; tx.abort(); };
+          result = audit;
+        };
+      };
+      tx.oncomplete = () => {
+        if (failure?.code === 'LOCAL_CONCURRENT_EDIT') reject(failure);
+        else resolve(result);
+      };
+      tx.onabort = () => reject(failure || tx.error ||
+        new Error('Transação cancelada: fotografia e vínculo não foram confirmados.'));
+    });
+  }
+
+  // Um backup coerente precisa ler auditorias, evidências e conflitos
+  // no MESMO snapshot IndexedDB, e não em três leituras separadas.
+  async function readBackupSnapshot() {
+    const db = await openDatabase();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction([STORES.AUDITS, STORES.EVIDENCE, STORES.CONFLICTS], 'readonly');
+      const result = {};
+      for (const [key, storeName] of [
+        ['audits', STORES.AUDITS], ['evidence', STORES.EVIDENCE], ['conflicts', STORES.CONFLICTS]
+      ]) {
+        const req = tx.objectStore(storeName).getAll();
+        req.onsuccess = () => { result[key] = req.result; };
+        req.onerror = () => tx.abort();
+      }
+      tx.oncomplete = () => resolve(result);
+      tx.onabort = () => reject(tx.error || new Error('Falha ao ler snapshot do backup.'));
+    });
+  }
+
   const getEvidence = evidenceId => requestResult(STORES.EVIDENCE, 'readonly', store => store.get(evidenceId));
   const listEvidence = () => requestResult(STORES.EVIDENCE, 'readonly', store => store.getAll());
   const saveEvidence = evidence => requestResult(STORES.EVIDENCE, 'readwrite', store => store.put(structuredClone(evidence)));
@@ -388,7 +511,7 @@ const AUDIT_STORAGE = (() => {
   }
 
   return Object.freeze({
-    openDatabase, saveAudit, saveRemoteAcknowledgment, saveRemoteIfClean, getAudit, listAudits, listByEnvironment, findActive, listRecoveries,
+    openDatabase, saveAudit, saveEvidenceWithAudit, readBackupSnapshot, saveRemoteAcknowledgment, saveRemoteIfClean, getAudit, listAudits, listByEnvironment, findActive, listRecoveries,
     saveEvidence, getEvidence, listEvidence, listEvidenceByAudit, listPending,
     saveConflict, getConflict, listConflicts, acknowledgeLocalConflict, evidenceManifest,
     getDeviceId, evidenceSummary
