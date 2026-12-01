@@ -204,3 +204,14 @@ Relatório complementar: `docs/revisao-sincronizacao-v16-2-2026-10-28.md`.
 - Integrada a recuperação de fotos ausentes em auditorias existentes, antes testada em branch de v16.5.7.
 - Atualizado cache PWA para v16.5.9. Criados 17 novos testes, com 17 aprovações simuladas; 22 casos de restauração ZIP e 13 de concorrência de abas também passaram na simulação V8. Total: **52 cenários simulados**, ainda sem execução Node integral, navegador/Android real ou dados reais.
 - `main` e banco Supabase de produção permanecem inalterados. O backup integral PostgreSQL+Storage da prioridade 1 ainda não foi executado.
+
+
+## 01/12/2026 — Prioridade 4: privacidade de contas, sessões e permissões (v16.5.10, branch isolada)
+
+- Formulário, histórico, Central de Auditorias e ocupação dos blocos passam a ser ocultados antes de aguardar operações de salvamento quando a sessão muda. Respostas assíncronas da conta anterior não podem reapresentar dados privados.
+- Em erro de gravação, snapshot da tentativa pode ficar temporariamente na memória da aba e só pode ser regravado mediante retorno à conta original aprovada. Esta cópia **não sobrevive ao fechamento** sem IndexedDB; o usuário recebe aviso.
+- Autorizações ADMIN offline foram limitadas a leitura/edição local própria com papel de AUDITOR; ADMIN online continua exigindo RLS/RPC. Revalidação ao voltar à aba detecta revogações, com intervalos controlados. Não há como revogar instantaneamente uma cópia offline pré-existente.
+- Removido sync automático disparado antes da confirmação de login; timers de sync de outra conta são cancelados em troca de identidade, sem descartar timers após SIGNED_IN repetido na mesma conta.
+- Consultas e decisões administrativas retardadas e cartões de ocupação são descartados após logout/mudança de conta.
+- SQL de produção inspecionado sem alterar: policies ativas, RLS e funções ADMIN/colaboração exigem autorização. Alertas de SECURITY DEFINER requerem acompanhamento, mas não foi confirmada vulnerabilidade nas funções inspecionadas.
+- Adicionados 13 testes simulados de segurança (13 aprovações V8), sem testes completos Node/Chromium/Android com contas reais. Cache PWA v16.5.10. **main continua v16.5.6**.
