@@ -15,6 +15,10 @@ const AUDIT_APP = (() => {
   let editGeneration = 0;
   let editorUserId = null;
   let localSaveQueue = Promise.resolve();
+  // Última mutação realmente persistida por esta aba, não a edição na tela.
+  // O IndexedDB compara o valor na MESMA transação que grava a próxima edição.
+  const persistedMutations = new Map();
+  let localConflictAlertedFor = null;
   let savingWrites = 0;
   let evidenceWriteActive = false;
   let completionInFlight = false;
@@ -173,6 +177,7 @@ const AUDIT_APP = (() => {
       throw new Error('A sessão mudou; nenhuma cópia compartilhada foi aberta.');
     await AUDIT_STORAGE.saveAudit(remote, { allowRemoteMerge: true, enforceActiveUniqueness: true });
     if ((await AUDIT_REMOTE.sessionUser())?.id !== expectedUser.id) return;
+    persistedMutations.set(remote.auditId, remote.mutationId ?? null);
     remote.reviewedSteps ||= {};
     environment = targetEnvironment;
     audit = remote;
@@ -306,6 +311,8 @@ const AUDIT_APP = (() => {
 
   async function showActiveDraft(record, owner, access) {
     if (!record || AUDIT_SYNC_CORE.isRecoveryAudit(record)) return;
+    persistedMutations.set(record.auditId, record.mutationId ?? null);
+    localConflictAlertedFor = null;
     record.reviewedSteps ||= {};
     audit = record;
     editorUserId = owner;
@@ -943,7 +950,15 @@ const AUDIT_APP = (() => {
   }
 
   function showLocalSaveError(error) {
-    saveState.textContent = `⚠ Falha ao salvar no dispositivo: ${error?.message || 'verifique o armazenamento e tente novamente'}`;
+    if (error?.code === 'LOCAL_CONCURRENT_EDIT') {
+      saveState.textContent = '⚠ EDIÇÃO EM OUTRA ABA: as duas versões foram guardadas para revisão. Nenhum dado de outra aba foi sobrescrito. Feche esta tela e consulte os conflitos no Centro de Auditorias.';
+      if (audit?.auditId && localConflictAlertedFor !== audit.auditId) {
+        localConflictAlertedFor = audit.auditId;
+        window.alert('Outra aba alterou esta auditoria. A cópia desta tentativa e a versão mais recente foram preservadas no dispositivo. Não continue editando: feche o formulário e consulte o conflito no Centro de Auditorias.');
+      }
+    } else {
+      saveState.textContent = `⚠ Falha ao salvar no dispositivo: ${error?.message || 'verifique o armazenamento e tente novamente'}`;
+    }
     console.error('[AuditLocalSave]', error);
   }
 
@@ -973,12 +988,43 @@ const AUDIT_APP = (() => {
     const savedGeneration = editGeneration;
     // Serializa gravações iniciadas em rápida sequência. Assim, uma escrita
     // antiga não pode terminar depois da escrita mais recente.
-    const transaction = localSaveQueue.catch(() => {}).then(() =>
-      AUDIT_STORAGE.saveAudit(snapshot, { enforceActiveUniqueness: true }));
+    const transaction = localSaveQueue.catch(() => {}).then(async () => {
+      const saved = await AUDIT_STORAGE.saveAudit(snapshot, {
+        enforceActiveUniqueness: true,
+        expectedMutationId: persistedMutations.get(snapshot.auditId) ?? null
+      });
+      persistedMutations.set(snapshot.auditId, saved.mutationId ?? snapshot.mutationId ?? null);
+      return saved;
+    });
     localSaveQueue = transaction;
     savingWrites += 1;
-    try { await transaction; }
-    finally { savingWrites -= 1; }
+    try {
+      await transaction;
+    } catch (error) {
+      if (error?.code === 'LOCAL_CONCURRENT_EDIT' && audit?.auditId === snapshot.auditId) {
+        try {
+          // Se o usuário digitou enquanto o salvamento trabalhava, atualizar
+          // a cópia do conflito ANTES de permitir fechar o formulário.
+          const conflict = await AUDIT_STORAGE.getConflict(error.conflictId);
+          if (!conflict) throw Error('A cópia do conflito não foi encontrada.');
+          conflict.remoteSnapshot = structuredClone(audit);
+          await AUDIT_STORAGE.saveConflict(conflict);
+          isDirty = false;
+          clearTimeout(saveTimer);
+          // O formulário fica somente leitura até a revisão das duas versões.
+          content.querySelectorAll('#auditForm input, #auditForm select, #auditForm textarea, #auditForm button')
+            .forEach(element => { element.disabled = true; });
+          window.dispatchEvent(new Event('audit:local-updated'));
+        } catch (preservationError) {
+          error = Object.assign(new Error(
+            'Não foi possível confirmar a cópia atualizada do conflito. Mantenha esta tela aberta até fazer uma cópia segura.'),
+            { cause: preservationError });
+        }
+      }
+      throw error;
+    } finally {
+      savingWrites -= 1;
+    }
     if (!audit || audit.auditId !== snapshot.auditId) return { superseded: true };
     if (editGeneration !== savedGeneration) {
       scheduleSave();
@@ -997,6 +1043,7 @@ const AUDIT_APP = (() => {
         if (!audit || audit.auditId !== scheduledAuditId || editGeneration !== savedGeneration) return;
         if (result?.synced && result.audit?.auditId === scheduledAuditId) {
           audit = result.audit;
+          persistedMutations.set(audit.auditId, audit.mutationId ?? null);
           saveState.textContent = `✓ Sincronizado com o Supabase · ${new Date(audit.lastSyncedAt).toLocaleTimeString('pt-BR')}`;
         } else if (result?.evidence && result.audit?.auditId === scheduledAuditId) {
           saveState.textContent = `⚠ Dados salvos · evidências: ${result.evidence.synced} sincronizada(s), ${result.evidence.pending} pendente(s), ${result.evidence.errors} com erro`;
@@ -1043,7 +1090,10 @@ const AUDIT_APP = (() => {
     try {
       await localSaveQueue.catch(() => {});
       if (!isCurrentCompletion()) return;
-      await AUDIT_STORAGE.saveAudit(completingRecord);
+      await AUDIT_STORAGE.saveAudit(completingRecord, {
+        expectedMutationId: persistedMutations.get(completingRecord.auditId) ?? null
+      });
+      persistedMutations.set(completingRecord.auditId, completingRecord.mutationId ?? null);
       if (!isCurrentCompletion()) return;
     } catch (error) {
       if (!isCurrentCompletion()) return;
