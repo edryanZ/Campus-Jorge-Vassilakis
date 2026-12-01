@@ -152,3 +152,41 @@ test('formulários e validação mantêm sintaxe compatível',()=>{
   assert.doesNotThrow(()=>new Function(read('audit-validation.js')));
   assert.doesNotThrow(()=>new Function(read('audit-remote.js')));
 });
+
+test('campo numérico com badInput não apaga a última resposta persistida',()=>{
+  const src=read('audit-app.js'),start=src.indexOf('  function captureForm() {'),
+    end=src.indexOf('  function hydrateForm()',start);
+  assert.ok(start>=0&&end>start);
+  const pre=[
+    "let audit={status:'IN_PROGRESS',auditId:'AUDIT-FICTICIA',data:{lighting:{total:'3',led:'2'}}};",
+    "const localEditingBlockedId=null,stepIndex=0;",
+    "const AUDIT_DATA={STATUS:{COMPLETED:'COMPLETED'},STEPS:[{id:'lighting'}]};",
+    "const input={name:'led',validity:{badInput:true},closest(){return{querySelector(){return{textContent:'Lâmpadas LED'}}}}};",
+    "const form={querySelectorAll(){return[input]}};",
+    "const content={querySelector(){return form}},saveState={textContent:''};",
+    "let isDirty=false;"
+  ].join('\n');
+  const fn=new Function(pre+src.slice(start,end)+
+    'return {capture:captureForm,state:()=>({audit,isDirty,message:saveState.textContent})};');
+  const f=fn();
+  assert.equal(f.capture(),false);
+  assert.equal(f.state().audit.data.lighting.led,'2');
+  assert.equal(f.state().isDirty,true);
+  assert.match(f.state().message,/Número inválido/);
+});
+test('potência estimada também exige memória do cálculo',()=>{
+  const a=base();a.data.equipment={installedPower:'1200'};
+  invalid(a,'memória do cálculo');
+  a.data.equipment.calculationBasis='DADO FICTÍCIO PARA TESTE - soma de potências nominais';
+  assert.equal(validate(a).valid,true);
+});
+test('fonte não reconhecida não pode validar uma medição',()=>{
+  const a=base();a.data.conditions={lux:'250',source:'FONTE-FICTICIA-INCORRETA'};
+  invalid(a,'escolha uma fonte válida');
+});
+test('status de rascunho sincronizado não significa auditoria concluída',()=>{
+  const app=read('audit-app.js');
+  assert.match(app,/Sem respostas de coleta/);
+  assert.match(app,/Salvar ou sincronizar não conclui a auditoria/);
+  assert.match(app,/Revisão das etapas:/);
+});
