@@ -23,6 +23,7 @@ function createCompletionFixture(options = {}) {
     const modal = {hidden:false};
     const content = {innerHTML:'',querySelector(){return {isConnected:false,addEventListener(){}}}};
     let completionInFlight = false, isDirty = false, stepIndex = 0, errors = 0;
+    let localEditingBlockedId = null;
     let writes=0, notifications=0;
     const evidenceSaveFinished = Promise.resolve();
     const localSaveQueue = Promise.resolve();
