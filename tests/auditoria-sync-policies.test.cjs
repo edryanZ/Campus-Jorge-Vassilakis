@@ -12,12 +12,14 @@ const clone = value => value === undefined ? undefined : structuredClone(value);
 function createFakeIndexedDB() {
   const stores = Object.fromEntries(['audits', 'evidence', 'meta', 'conflicts'].map(name => [name, new Map()]));
   const db = {
-    transaction(name) {
+    transaction(names) {
+      const allowed = Array.isArray(names) ? names : [names];
       let pending = 0;
       let committed = false;
       const tx = {
         oncomplete: null, onabort: null, error: null,
-        objectStore() {
+        objectStore(name = allowed[0]) {
+          assert.ok(allowed.includes(name), 'Store fora da transação');
           const map = stores[name];
           const enqueue = action => {
             const request = {};
