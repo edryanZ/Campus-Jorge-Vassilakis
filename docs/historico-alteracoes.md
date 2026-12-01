@@ -192,3 +192,15 @@ Relatório complementar: `docs/revisao-sincronizacao-v16-2-2026-10-28.md`.
 - Na interface, abas antigas deixam de editar após persistir a tentativa; histórico apresenta ambas as versões em leitura e reconhecimento consciente mantendo principal sem apagar cópias.
 - Adicionados 13 testes de concorrência, rollback de falha, revisão antiga e reconhecimento manual. Executados como simulações JavaScript V8 (13 aprovados); testes Node reais e navegador/Android ainda pendentes.
 - Cache PWA incrementado para `campus-auditoria-v16-5-8-concorrencia-local`. Produção permanece v16.5.6.
+
+
+## 01/12/2026 — Prioridade 3: fotografia atômica e backup verificável (v16.5.9, branch isolada)
+
+- Corrigido o salvamento em duas fases, que podia registrar fotografia sem vínculo ou vínculo sem foto. A gravação de Blob e referência agora ocorre em transação IndexedDB conjunta, com cancelamento integral se houver erro.
+- Detectada e protegida fotografia acrescentada por aba antiga: foto e tentativa preservadas em `CONFLICT`, sem upload automático.
+- Backup ZIP passou a ler um snapshot único e contar IDs referenciados sem linha local, registrar `incomplete` no manifesto e sinalizar **PARCIAL** ao usuário.
+- Sincronização ignora evidências órfãs e conflitantes e sinaliza referências sem registro como erro.
+- Recuperação autenticada do Supabase Storage sob comando do responsável, com tamanho e SHA-256 verificados e sem sobrescrever bytes locais.
+- Integrada a recuperação de fotos ausentes em auditorias existentes, antes testada em branch de v16.5.7.
+- Atualizado cache PWA para v16.5.9. Criados 17 novos testes, com 17 aprovações simuladas; 22 casos de restauração ZIP e 13 de concorrência de abas também passaram na simulação V8. Total: **52 cenários simulados**, ainda sem execução Node integral, navegador/Android real ou dados reais.
+- `main` e banco Supabase de produção permanecem inalterados. O backup integral PostgreSQL+Storage da prioridade 1 ainda não foi executado.
