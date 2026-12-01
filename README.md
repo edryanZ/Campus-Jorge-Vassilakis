@@ -248,3 +248,12 @@ O procedimento seguro de backup remoto e externo (PostgreSQL + arquivos reais do
 ## Prioridade 2 — Proteção de duas abas (branch v16.5.8, ainda não publicada)
 
 A versão em preparação detecta `mutationId` desatualizado antes de gravar no IndexedDB. A tentativa concorrente e o registro principal ficam preservados como conflito, sem envio automático. A interface impede continuar editando a versão antiga e permite ler as duas cópias e reconhecer explicitamente a decisão de manter a versão já salva (sem mesclagem automática). Veja [segurança da concorrência local](docs/seguranca/prioridade-2-concorrencia-local-20261201.md) e os testes em `tests/auditoria-concorrencia-abas-v16-5-8.test.cjs`. O cache de teste é `campus-auditoria-v16-5-8-concorrencia-local`. Produção permanece na v16.5.6.
+
+
+## Prioridade 3 — Fotografias, backup e recuperação (branch v16.5.9)
+
+A branch `fix-cjv-prioridade3-evidencias-backup-20261201` mantém as correções anteriores e incorpora: (1) gravação **atômica** da fotografia e do vínculo na auditoria; (2) backup ZIP com snapshot de leitura única e alerta explícito `PARCIAL` para referências sem arquivos locais; (3) sincronização que não envia fotos órfãs; (4) recuperação de fotos ausentes do Supabase Storage mediante ação do responsável, com validação de tamanho e SHA-256, sem substituir arquivos existentes; (5) recuperação ZIP de fotos ausentes também em auditorias locais já existentes, sob revisão `CONFLICT`.
+
+Documentação: [prioridade 3 — fotografias e backups](docs/seguranca/prioridade-3-fotografias-backup-20261201.md). Testes: `tests/evidencias-backup-atomico-v16-5-9.test.cjs` e `tests/backup-restauracao-v16-5-6.test.cjs`.
+
+**Status:** implementado apenas na branch, simulações aprovadas. Testes completos de Node, browser e Android, com foto e login reais, e aprovação antes da `main` ainda pendentes. Não utilize produção v16.5.6 como se contivesse estas novas proteções.
