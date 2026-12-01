@@ -169,6 +169,15 @@ const AUDIT_VALIDATION = (() => {
       if (item?.suggestedDeadline && !validLocalDate(item.suggestedDeadline))
         errors.push(err('nonConformities','Prazo sugerido de não conformidade inválido.','suggestedDeadline'));
     }
+    if (record?.correctionOfAuditId) {
+      const reason = String(record.correctionReason || '').trim();
+      if (record.correctionOfAuditId === record.auditId ||
+          !/^AUDIT-[A-Za-z0-9._-]+$/.test(String(record.correctionOfAuditId)) ||
+          reason.length < 12 || reason.length > 500)
+        errors.push(err('review',
+          'Retificação: confirme o ID da auditoria anterior e justifique a correção com 12 a 500 caracteres.',
+          'correctionReason'));
+    }
     if (!String(data.review?.conclusion || '').trim())
       errors.push(err('review','Informe uma conclusão geral antes de finalizar.','conclusion'));
     return { valid: errors.length === 0, errors, firstStep: errors[0]?.step || null };
