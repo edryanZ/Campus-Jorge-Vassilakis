@@ -90,7 +90,7 @@ test('medição e consumo estimado exigem indicação da fonte',()=>{
 });
 test('valores numéricos inválidos não viram zero',()=>{
   const v=validator();for(const value of ['NaN','1e30','--3','1.2.3',null]) {
-    const fields=value===null?{lux:''}:{lux:value};
+    const fields=value===null?{lux:'',source:'MEASURED'}:{lux:value,source:'MEASURED'};
     const result=v.sectionErrors('conditions',fields);
     assert.equal(result.length,value===null?0:1);
   }
