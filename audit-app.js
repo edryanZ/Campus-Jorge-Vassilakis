@@ -533,6 +533,14 @@ const AUDIT_APP = (() => {
               ? `<button type="button" data-recover-photos="${escapeHtml(item.auditId)}">Recuperar fotografias do Supabase</button>`
               : ''}
             ${!AUDIT_SYNC_CORE.hasCollectedAnswers(item) ? '<small>Registro existente, porém sem respostas preenchidas além da data e hora. Continuar não cria outra auditoria.</small>' : ''}
+            ${item.correctionOfAuditId
+              ? `<small>Retificação vinculada à auditoria ${escapeHtml(item.correctionOfAuditId)} · Motivo: ${escapeHtml(item.correctionReason || '')}</small>`
+              : ''}
+            ${item.status === 'COMPLETED' && item.ownerId === owner &&
+                item.syncState === 'SYNCED' && Number(item.serverRevision || 0) >= 1 &&
+                navigator.onLine && !access.offline
+              ? `<button type="button" data-start-correction="${escapeHtml(item.auditId)}">Registrar retificação em nova auditoria</button>`
+              : ''}
             <button type="button" data-local-details="${escapeHtml(item.auditId)}">Ver dados preenchidos</button>
             ${allowedResume ? `<button type="button" data-resume="${escapeHtml(item.auditId)}">Continuar auditoria</button>` : ''}
             </article>`);
@@ -581,6 +589,42 @@ const AUDIT_APP = (() => {
           button.addEventListener('click', () => {
             const item = locals.find(record => record.auditId === button.dataset.localDetails);
             if (item) renderLocalAuditDetails(item, mapId);
+          }));
+        content.querySelectorAll('[data-start-correction]').forEach(button =>
+          button.addEventListener('click', async () => {
+            const item = locals.find(record => record.auditId === button.dataset.startCorrection);
+            if (!item || !isCurrent()) return;
+            button.disabled = true;
+            try {
+              const userNow = await AUDIT_REMOTE.sessionUser();
+              const accessNow = await AUDIT_REMOTE.getAccess({ forceRefresh: true });
+              const source = await AUDIT_STORAGE.getAudit(item.auditId);
+              if (!isCurrent() || !userNow || !accessNow?.canAudit || accessNow.offline ||
+                  accessNow.userId !== userNow.id || item.ownerId !== userNow.id ||
+                  source?.ownerId !== userNow.id ||
+                  source?.environmentId !== item.environmentId ||
+                  source?.status !== 'COMPLETED' || source?.syncState !== 'SYNCED')
+                throw Error('A conta ou a auditoria original não está autorizada para retificação.');
+              const reason = window.prompt(
+                'Justifique a retificação (mínimo de 12 caracteres). O registro concluído será preservado; será criada uma nova auditoria sem copiar respostas ou fotos:');
+              if (reason === null) return;
+              const cleanReason = reason.trim();
+              if (cleanReason.length < 12 || cleanReason.length > 500) {
+                window.alert('A justificativa deve ter entre 12 e 500 caracteres.');
+                return;
+              }
+              if (!window.confirm('Criar nova auditoria de retificação para esta sala? ' +
+                'O registro concluído e as fotografias originais permanecerão inalterados. ' +
+                'A nova coleta deverá ser preenchida e revisada integralmente.')) return;
+              if (!isCurrent() || (await AUDIT_REMOTE.sessionUser())?.id !== userNow.id)
+                throw Error('A sessão mudou. Nenhuma retificação foi iniciada.');
+              await openAudit(mapId, { auditId: source.auditId, ownerId: userNow.id,
+                reason: cleanReason });
+            } catch (error) {
+              window.alert('Retificação não iniciada: ' + (error.message || error));
+            } finally {
+              button.disabled = false;
+            }
           }));
         content.querySelectorAll('[data-conflict-current], [data-conflict-attempt]').forEach(button =>
           button.addEventListener('click', () => {
