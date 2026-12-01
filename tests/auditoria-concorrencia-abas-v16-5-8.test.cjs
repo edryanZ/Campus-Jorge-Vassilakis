@@ -66,6 +66,16 @@ function fixture(initial = null) {
           return {
             get(id) { return request(() => structuredClone(map.get(id))); },
             getAll() { return request(() => [...map.values()].map(x => structuredClone(x))); },
+            index(indexName) {
+              assert.equal(name,'conflicts');
+              assert.equal(indexName,'sourceAuditId');
+              return {
+                getAll(auditId) {
+                  return request(() => [...map.values()].filter(item =>
+                    item.sourceAuditId === auditId).map(item => structuredClone(item)));
+                }
+              };
+            },
             put(value) {
               return request(() => {
                 map.set(value[key],structuredClone(value));
@@ -228,4 +238,56 @@ test('caminhos de entrada do editor usam a revisao persistida', () => {
 test('modulo de armazenamento continua com sintaxe valida', () => {
   assert.doesNotThrow(()=>new vm.Script(read('audit-storage.js')));
   assert.doesNotThrow(()=>new vm.Script(read('audit-app.js')));
+});
+
+test('reconhecimento manual mantém auditoria principal e todas as cópias', async () => {
+  const f=fixture(record()), a=f.tab(), b=f.tab();
+  const first=record('M1');first.data.lighting.led='8';
+  await a.saveAudit(first,{expectedMutationId:'M0'});
+  const attempt=record('M2');attempt.data.waterWaste.hasHydraulics='Sim';
+  await assert.rejects(b.saveAudit(attempt,{expectedMutationId:'M0'}));
+  const resolved=await a.acknowledgeLocalConflict('AUDIT-FICTICIA','M1');
+  assert.equal(resolved.acknowledged,1);
+  assert.equal(resolved.remainsBlocked,false);
+  assert.equal(f.stored().data.lighting.led,'8');
+  assert.equal(f.stored().data.waterWaste.hasHydraulics,'Não');
+  assert.equal(f.stored().syncState,'PENDING');
+  assert.equal(f.stored().localConcurrentConflict,false);
+  assert.equal(f.conflicts()[0].resolutionState,'ACKNOWLEDGED');
+  assert.equal(f.conflicts()[0].remoteSnapshot.data.waterWaste.hasHydraulics,'Sim');
+  assert.equal(f.conflicts()[0].localSnapshot.data.lighting.led,'8');
+});
+
+test('reconhecimento requer a mutacao atualmente persistida', async () => {
+  const f=fixture(record()), a=f.tab(), b=f.tab();
+  await a.saveAudit(record('M1'),{expectedMutationId:'M0'});
+  await assert.rejects(b.saveAudit(record('M2'),{expectedMutationId:'M0'}));
+  await assert.rejects(a.acknowledgeLocalConflict('AUDIT-FICTICIA','M0'));
+  assert.equal(f.stored().syncState,'CONFLICT');
+  assert.equal(f.conflicts()[0].resolutionState,'UNRESOLVED');
+});
+
+test('conflito remoto independente continua bloqueado após reconhecimento local', async () => {
+  const f=fixture(record()), a=f.tab(), b=f.tab();
+  await a.saveAudit(record('M1'),{expectedMutationId:'M0'});
+  await assert.rejects(b.saveAudit(record('M2'),{expectedMutationId:'M0'}));
+  f.tables.conflicts.set('OUTRO-CONFLITO-FICTICIO',{
+    conflictId:'OUTRO-CONFLITO-FICTICIO',
+    sourceAuditId:'AUDIT-FICTICIA',
+    reason:'REMOTE_NEWER',resolutionState:'UNRESOLVED'
+  });
+  const resolved=await a.acknowledgeLocalConflict('AUDIT-FICTICIA','M1');
+  assert.equal(resolved.remainsBlocked,true);
+  assert.equal(f.stored().syncState,'CONFLICT');
+  assert.equal(f.conflicts().filter(item => item.resolutionState==='UNRESOLVED').length,1);
+});
+
+test('historico possui comparacao e confirmacao explicita sem mesclar dados', () => {
+  const source=read('audit-app.js');
+  assert.match(source,/data-conflict-current/);
+  assert.match(source,/data-conflict-attempt/);
+  assert.match(source,/data-conflict-ack/);
+  assert.match(source,/AUDIT_STORAGE\.acknowledgeLocalConflict/);
+  assert.match(source,/sem mesclagem automática/);
+  assert.match(source,/record\.syncState === 'CONFLICT'/);
 });
