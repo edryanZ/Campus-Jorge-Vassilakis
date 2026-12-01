@@ -85,9 +85,10 @@ const AUDIT_BACKUP = (() => {
     if (!user || !access?.canAudit || access.userId !== user.id)
       throw Error('Entre com uma conta de auditor aprovada para exportar o backup.');
     const deviceKey = 'LOCAL:' + await AUDIT_STORAGE.getDeviceId();
-    const [allAudits, allEvidence, allConflicts] = await Promise.all([
-      AUDIT_STORAGE.listAudits(), AUDIT_STORAGE.listEvidence(), AUDIT_STORAGE.listConflicts()
-    ]);
+    // Foto e referência pertencem ao mesmo instantâneo do banco:
+    // leituras em transações separadas podem criar backups inconsistentes.
+    const snapshot = await AUDIT_STORAGE.readBackupSnapshot();
+    const { audits: allAudits, evidence: allEvidence, conflicts: allConflicts } = snapshot;
     const canInclude = record => access.admin || record.ownerId === user.id ||
       record.collaborationEditorId === user.id ||
       // Registros v13/v14 podem existir sem qualquer proprietário. Não ignorá-los
@@ -96,6 +97,26 @@ const AUDIT_BACKUP = (() => {
     const audits = allAudits.filter(canInclude);
     const ids = new Set(audits.map(item => item.auditId));
     const evidence = allEvidence.filter(item => ids.has(item.auditId));
+    const evidenceById = new Map(allEvidence.map(item => [item.evidenceId, item]));
+    const missingRecords = [];
+    const references = new Set();
+    for (const audit of audits) {
+      for (const evidenceId of audit.evidenceIds || []) {
+        if (!evidenceId || typeof evidenceId !== 'string')
+          throw Error('ID inválido de fotografia referenciada: backup cancelado.');
+        if (references.has(evidenceId))
+          throw Error('Fotografia referenciada duas vezes em auditorias diferentes: backup cancelado.');
+        references.add(evidenceId);
+        const actual = evidenceById.get(evidenceId);
+        if (actual && actual.auditId !== audit.auditId)
+          throw Error('Fotografia vinculada à auditoria incorreta: backup cancelado.');
+        if (!actual) missingRecords.push({
+          evidenceId, auditId: audit.auditId, mimeType: null, size: 0,
+          hasLocalPhoto: false, missingLocalRecord: true, syncState: 'ERROR',
+          syncError: 'Registro de fotografia referenciado, mas ausente do armazenamento local.'
+        });
+      }
+    }
     const conflicts = allConflicts.filter(item => canInclude(item) && ids.has(item.sourceAuditId));
     if (!audits.length && !evidence.length && !conflicts.length)
       throw Error('Nenhuma auditoria desta conta encontrada neste dispositivo.');
@@ -121,13 +142,18 @@ const AUDIT_BACKUP = (() => {
       }
       return result;
     });
+    // Preservar os IDs de fotos ausentes no manifesto para impedir
+    // restaurações aparentemente completas sem todos os anexos.
+    metadata.push(...missingRecords);
     const missingPhotos = metadata.filter(item => !item.hasLocalPhoto).length;
     const manifest = {
       format: 'CAMPUS_AUDIT_BACKUP_V1',
       exportedAt: new Date().toISOString(),
       warning: 'CONFIDENCIAL: contém dados de auditoria e possivelmente informações pessoais. Não publicar. A restauração é manual e deve preservar IDs e revisões.',
       ownerScope: access.admin ? 'ADMIN_LOCAL_DEVICE' : 'AUTHORIZED_ACCOUNT_LOCAL_DEVICE',
-      audits, conflicts, evidence: metadata, missingLocalPhotoCount: missingPhotos
+      audits, conflicts, evidence: metadata, missingLocalPhotoCount: missingPhotos,
+      missingLocalEvidenceRecordCount: missingRecords.length,
+      incomplete: missingPhotos > 0
     };
     // O JSON fica no ZIP; a versão pública não contém dados privados.
     const entries = [{ name: 'manifest.json', blob: new Blob([JSON.stringify(manifest, null, 2)], { type: 'application/json' }) }, ...files];
@@ -137,7 +163,8 @@ const AUDIT_BACKUP = (() => {
     const currentUser = await AUDIT_REMOTE.sessionUser();
     if (currentUser?.id !== user.id)
       throw Error('A conta mudou durante o backup. Entre novamente e repita a exportação.');
-    return { archive, auditCount: audits.length, photoCount: files.length, missingPhotos };
+    return { archive, auditCount: audits.length, photoCount: files.length,
+      missingPhotos, missingRecords: missingRecords.length };
   }
   async function download() {
     button.disabled = true;
@@ -147,14 +174,19 @@ const AUDIT_BACKUP = (() => {
       const url = URL.createObjectURL(result.archive);
       const link = document.createElement('a');
       link.href = url;
-      link.download = 'campus-auditorias-backup-' + new Date().toISOString().slice(0, 10) + '.zip';
+      link.download = 'campus-auditorias-backup-' +
+        (result.missingPhotos ? 'PARCIAL-' : '') +
+        new Date().toISOString().slice(0, 10) + '.zip';
       document.body.appendChild(link);
       link.click();
       link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 60000);
-      status.textContent = 'Backup gerado: ' + result.auditCount + ' auditoria(s), ' +
-        result.photoCount + ' fotografia(s) incluída(s).' +
-        (result.missingPhotos ? ' ATENÇÃO: ' + result.missingPhotos + ' evidência(s) sem arquivo local; confira no Supabase.' : '') +
+      status.textContent = (result.missingPhotos ? '⚠ BACKUP PARCIAL: ' : 'Backup local gerado: ') +
+        result.auditCount + ' auditoria(s), ' + result.photoCount + ' fotografia(s) incluída(s).' +
+        (result.missingPhotos
+          ? ' FALTAM ' + result.missingPhotos + ' fotografia(s), sendo ' +
+            result.missingRecords + ' sem registro local. Este ZIP NÃO é uma cópia completa. Confira no Supabase e mantenha os arquivos originais.'
+          : ' Referências e registros de fotografias conferidos no mesmo snapshot.') +
         ' Guarde o ZIP em local seguro.';
     } catch (error) {
       status.textContent = 'Não foi possível criar o backup: ' + (error.message || error);
