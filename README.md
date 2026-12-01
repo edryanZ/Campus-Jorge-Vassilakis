@@ -243,3 +243,8 @@ A homologação parcial da restauração e suas limitações estão documentadas
 ## Proteção preventiva dos dados — prioridade 1 (branch de testes)
 
 O procedimento seguro de backup remoto e externo (PostgreSQL + arquivos reais do Supabase Storage, criptografado, sem senhas no Git) está documentado em [Prioridade 1 — kit de backup](docs/seguranca/prioridade-1-kit-backup-20261201.md). O programa em `scripts/backup_seguro_cjv.py` exige conta PostgreSQL autorizada, chave pública age e objetos do Storage previamente baixados. Seus testes ficam em `tests/test_backup_seguro_cjv.py`. **O backup real e o teste de restauração isolada ainda precisam ser realizados pelo operador.**
+
+
+## Prioridade 2 — Proteção de duas abas (branch v16.5.8, ainda não publicada)
+
+A versão em preparação detecta `mutationId` desatualizado antes de gravar no IndexedDB. A tentativa concorrente e o registro principal ficam preservados como conflito, sem envio automático. A interface impede continuar editando a versão antiga e permite ler as duas cópias e reconhecer explicitamente a decisão de manter a versão já salva (sem mesclagem automática). Veja [segurança da concorrência local](docs/seguranca/prioridade-2-concorrencia-local-20261201.md) e os testes em `tests/auditoria-concorrencia-abas-v16-5-8.test.cjs`. O cache de teste é `campus-auditoria-v16-5-8-concorrencia-local`. Produção permanece na v16.5.6.
