@@ -19,6 +19,7 @@ const AUDIT_APP = (() => {
   // O IndexedDB compara o valor na MESMA transação que grava a próxima edição.
   const persistedMutations = new Map();
   let localConflictAlertedFor = null;
+  let localEditingBlockedId = null;
   let savingWrites = 0;
   let evidenceWriteActive = false;
   let completionInFlight = false;
@@ -178,6 +179,7 @@ const AUDIT_APP = (() => {
     await AUDIT_STORAGE.saveAudit(remote, { allowRemoteMerge: true, enforceActiveUniqueness: true });
     if ((await AUDIT_REMOTE.sessionUser())?.id !== expectedUser.id) return;
     persistedMutations.set(remote.auditId, remote.mutationId ?? null);
+    localEditingBlockedId = null;
     remote.reviewedSteps ||= {};
     environment = targetEnvironment;
     audit = remote;
@@ -313,6 +315,7 @@ const AUDIT_APP = (() => {
     if (!record || AUDIT_SYNC_CORE.isRecoveryAudit(record)) return;
     persistedMutations.set(record.auditId, record.mutationId ?? null);
     localConflictAlertedFor = null;
+    localEditingBlockedId = null;
     record.reviewedSteps ||= {};
     audit = record;
     editorUserId = owner;
@@ -714,6 +717,7 @@ const AUDIT_APP = (() => {
   }
 
   function renderStep() {
+    if (audit?.auditId && localEditingBlockedId === audit.auditId) return;
     const step = AUDIT_DATA.STEPS[stepIndex];
     title.textContent = step.title;
     environmentLabel.textContent = `${environment.blockName} · ${environment.roomNumber ? `Sala ${environment.roomNumber} — ` : ''}${environment.name}`;
@@ -807,7 +811,8 @@ const AUDIT_APP = (() => {
   function slugName(value) { return String(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_'); }
 
   function captureForm() {
-    if (!audit || audit.status === AUDIT_DATA.STATUS.COMPLETED) return;
+    if (!audit || localEditingBlockedId === audit.auditId ||
+        audit.status === AUDIT_DATA.STATUS.COMPLETED) return;
     const form = content.querySelector('#auditForm');
     if (!form) return;
     const stepId = AUDIT_DATA.STEPS[stepIndex].id;
@@ -851,6 +856,7 @@ const AUDIT_APP = (() => {
   }
 
   function navigate(delta) {
+    if (!audit || localEditingBlockedId === audit.auditId) return;
     captureForm();
     const nextStep = Math.max(0, Math.min(AUDIT_DATA.STEPS.length - 1, stepIndex + delta));
     if (nextStep === stepIndex) return;
@@ -1011,9 +1017,13 @@ const AUDIT_APP = (() => {
           await AUDIT_STORAGE.saveConflict(conflict);
           isDirty = false;
           clearTimeout(saveTimer);
-          // O formulário fica somente leitura até a revisão das duas versões.
-          content.querySelectorAll('#auditForm input, #auditForm select, #auditForm textarea, #auditForm button')
-            .forEach(element => { element.disabled = true; });
+          // Substituir todos os controles do formulário para impedir que
+          // outra edição invalide a cópia segura. O botão de fechar do modal
+          // permanece disponível; não apagar os dados armazenados.
+          localEditingBlockedId = audit.auditId;
+          content.innerHTML = '<div class="audit-empty"><h3>Edição simultânea identificada</h3>' +
+            '<p>Outra aba salvou esta auditoria. A versão já existente e a tentativa desta aba foram preservadas como conflito, sem sobrescrever respostas.</p>' +
+            '<p>Feche este formulário e consulte o conflito no Centro de Auditorias antes de continuar.</p></div>';
           window.dispatchEvent(new Event('audit:local-updated'));
         } catch (preservationError) {
           error = Object.assign(new Error(
@@ -1055,7 +1065,8 @@ const AUDIT_APP = (() => {
   }
 
   async function completeAudit() {
-    if (completionInFlight || !audit || audit.status === AUDIT_DATA.STATUS.COMPLETED) return;
+    if (completionInFlight || !audit || localEditingBlockedId === audit.auditId ||
+        audit.status === AUDIT_DATA.STATUS.COMPLETED) return;
     completionInFlight = true;
     const completeButton = content.querySelector('[data-complete]');
     if (completeButton) completeButton.disabled = true;
