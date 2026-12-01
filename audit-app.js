@@ -468,6 +468,12 @@ const AUDIT_APP = (() => {
       };
       const evidenceByAudit = new Map(await Promise.all(locals.map(async item =>
         [item.auditId, await AUDIT_STORAGE.evidenceSummary(item.auditId)])));
+      const missingPhotosByAudit = new Map(await Promise.all(locals.map(async item => {
+        const all = await AUDIT_STORAGE.listEvidenceByAudit(item.auditId);
+        const available = new Set(all.filter(row => row.blob instanceof Blob && row.blob.size)
+          .map(row => row.evidenceId));
+        return [item.auditId, (item.evidenceIds || []).filter(id => !available.has(id)).length];
+      })));
       if (!isCurrent()) return;
 
       const renderHistory = (remoteItems = null, remoteError = null) => {
@@ -483,6 +489,13 @@ const AUDIT_APP = (() => {
             <span>${escapeHtml(new Date(item.updatedAt).toLocaleString('pt-BR'))}</span>
             <small class="sync-badge">${escapeHtml(syncLabel(item.syncState))}</small>
             ${evidenceStatusMarkup(evidenceByAudit.get(item.auditId))}
+            ${missingPhotosByAudit.get(item.auditId)
+              ? `<small>⚠ ${missingPhotosByAudit.get(item.auditId)} arquivo(s) de fotografias não disponíveis neste dispositivo.</small>`
+              : ''}
+            ${missingPhotosByAudit.get(item.auditId) && item.ownerId === owner &&
+                navigator.onLine && !access.offline
+              ? `<button type="button" data-recover-photos="${escapeHtml(item.auditId)}">Recuperar fotografias do Supabase</button>`
+              : ''}
             ${!AUDIT_SYNC_CORE.hasCollectedAnswers(item) ? '<small>Registro existente, porém sem respostas preenchidas além da data e hora. Continuar não cria outra auditoria.</small>' : ''}
             <button type="button" data-local-details="${escapeHtml(item.auditId)}">Ver dados preenchidos</button>
             ${allowedResume ? `<button type="button" data-resume="${escapeHtml(item.auditId)}">Continuar auditoria</button>` : ''}
@@ -579,6 +592,28 @@ const AUDIT_APP = (() => {
               window.alert('Não foi possível reconhecer o conflito: ' + (error.message || error));
             } finally {
               button.disabled = false;
+            }
+          }));
+        content.querySelectorAll('[data-recover-photos]').forEach(button =>
+          button.addEventListener('click', async () => {
+            if (!window.confirm('Recuperar as fotografias ausentes do Supabase? ' +
+              'Os arquivos existentes neste dispositivo NÃO serão substituídos. ' +
+              'O download pode consumir internet móvel.')) return;
+            const selected = button.dataset.recoverPhotos;
+            button.disabled = true;
+            button.textContent = 'Validando fotografias…';
+            try {
+              const result = await AUDIT_REMOTE.recoverMissingEvidence(selected);
+              window.alert('Recuperação: ' + result.recovered + ' fotografia(s) recuperada(s), ' +
+                result.skipped + ' já existente(s), ' + result.errors.length +
+                ' ocorrência(s) pendente(s).' +
+                (result.errors.length ? '\n' + result.errors.slice(0, 3).join('\n') : ''));
+              if (isCurrent()) await openHistory(mapId);
+            } catch (error) {
+              window.alert('Não foi possível recuperar as fotografias: ' + (error.message || error));
+            } finally {
+              button.disabled = false;
+              button.textContent = 'Recuperar fotografias do Supabase';
             }
           }));
         content.querySelectorAll('[data-remote-details]').forEach(button =>
