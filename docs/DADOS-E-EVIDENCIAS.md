@@ -17,3 +17,7 @@ A área **Minha conta** oferece importação explícita de arquivos ZIP gerados 
 A importação exige conta autorizada e confirmação humana; considera o proprietário de cada auditoria. Registros já existentes no dispositivo **não são sobrescritos**; apenas auditorias ausentes e suas fotografias/conflitos são acrescentadas em uma única transação IndexedDB. Falha da transação impede importação parcial. Fotografias ausentes no arquivo são indicadas explicitamente.
 
 Auditorias importadas recebem estado **CONFLICT**, exigindo conferência manual; não são enviadas automaticamente ao Supabase. Nenhuma restauração altera o banco remoto, publica dados ou vincula contas antigas sem permissão. Não apagar o ZIP original, limpar dados do dispositivo de origem ou assumir que um backup local representa toda a base do Supabase.
+
+## Backup completo externo — prioridade 1
+
+O ZIP local da interface **não** substitui backup do PostgreSQL, das contas, revisões e objetos binários do Supabase Storage nem inclui o inventário auxiliar de tombos. A rotina de recuperação externa foi preparada em `scripts/backup_seguro_cjv.py` e documentada em `docs/seguranca/prioridade-1-kit-backup-20261201.md`; armazena um dump e os arquivos físicos em arquivo criptografado com chave pública do operador. Falta realizar uma exportação real e uma restauração de teste isolada. Não copiar senhas, chaves privadas nem backups para este repositório.
