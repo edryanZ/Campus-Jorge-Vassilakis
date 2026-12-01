@@ -123,7 +123,7 @@ function authEventFixture(gate=Promise.resolve()) {
     '  // Login, logout, renovação de token e revogação',
     '\n  AUDIT_STORAGE.openDatabase()');
   const pre=[
-    "let currentSessionUserId='USUARIO-A',authEventSerial=0,authGeneration=0;",
+    "let authGeneration=0;",
     "let currentAccess={canAudit:true},masks=0,revalidations=0,listener=null;",
     "const updates=[],authStatus={textContent:''};",
     "const AUDIT_REMOTE={onAuthStateChange(fn){listener=fn;}};",
@@ -131,7 +131,7 @@ function authEventFixture(gate=Promise.resolve()) {
     "async function recoverTemporaryAccess(){revalidations++;}",
     "function setAuthState(user,msg,options){updates.push({id:user?.id||null,msg,options});return Promise.resolve();}"
   ].join('\n');
-  const post="return {emit:(event,user)=>listener(event,user),state:()=>({updates,masks,revalidations,authEventSerial,currentSessionUserId})};";
+  const post="currentSessionUserId='USUARIO-A';return {emit:(event,user)=>listener(event,user),state:()=>({updates,masks,revalidations,authEventSerial,currentSessionUserId})};";
   return new Function('gate',pre+code+post)(gate);
 }
 test('evento de troca de conta cancela retorno atrasado de uma sessão anterior',async()=>{
