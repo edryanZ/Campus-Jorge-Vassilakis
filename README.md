@@ -262,3 +262,12 @@ Documentação: [prioridade 3 — fotografias e backups](docs/seguranca/priorida
 ## Prioridade 4 — Proteção de sessões e permissões (branch v16.5.10)
 
 A versão de testes `fix-cjv-prioridade4-sessoes-permissoes-20261201` protege os dados privados imediatamente quando a identidade muda, antes de aguardar gravação de campos ou fotografias. Históricos, listas administrativas, Central de Auditorias e ocupações privadas são ocultados; erros de IndexedDB mantêm apenas um snapshot temporário em memória para tentar recuperação exclusivamente com a conta original. Autorização ADMIN não é reutilizada offline; o cache se limita à coleta local própria. Perfis são revalidados periodicamente ao voltar à aba e envios antigos programados são cancelados ao trocar conta. Não existe publicação na `main`. Veja [prioridade 4 — segurança de sessões](docs/seguranca/prioridade-4-sessoes-contas-permissoes-20261201.md) e `tests/seguranca-contas-permissoes-v16-5-10.test.cjs`.
+
+
+## Prioridade 5 — Validação e retificação (branch de testes v16.5.11)
+
+A branch `fix-cjv-prioridade5-validacao-coleta-20261201` acrescenta verificações de quantidades e medições, somas de lâmpadas, coerência de climatização, fonte de medição, memória de estimativas, prazos e revisão explícita. Rascunhos incompletos continuam recuperáveis; a conclusão e o envio de `COMPLETED` pelo aplicativo são bloqueados quando a revisão apresenta incoerências. A Central diferencia rascunho sem respostas de registro `SYNCED` ou `COMPLETED`. Números com `validity.badInput` não substituem a medição anterior por vazio.
+
+A retificação exige original concluída/sincronizada, mesmo proprietário e justificativa; cria novo `auditId` vinculado à original, sem copiar dados nem editar registros imutáveis. Nada é publicado automaticamente.
+
+Ver [critérios e testes da prioridade 5](docs/seguranca/prioridade-5-validacao-retificacao-20261201.md). Casos novos: `tests/validacao-e-retificacao-v16-5-11.test.cjs` (24/24 aprovados em simulação V8). A validação em Node, navegadores reais, Android e diretamente no PostgreSQL ainda é requisito para homologar. Produção `main` não foi alterada.
