@@ -93,13 +93,48 @@ const AUDIT_STORAGE = (() => {
     const audit = normalizeAudit(record);
     const db = await openDatabase();
     return new Promise((resolve, reject) => {
-      const tx = db.transaction(STORES.AUDITS, 'readwrite');
+      // A comparação da revisão local e a gravação das cópias em conflito
+      // ocorrem numa única transação: duas abas jamais podem se sobrescrever.
+      const tx = db.transaction([STORES.AUDITS, STORES.CONFLICTS], 'readwrite');
       const store = tx.objectStore(STORES.AUDITS);
       const existingRequest = store.get(audit.auditId);
       let failure = null;
+      const expectedSpecified = Object.prototype.hasOwnProperty.call(options, 'expectedMutationId');
       existingRequest.onerror = () => { failure = existingRequest.error; tx.abort(); };
       existingRequest.onsuccess = () => {
         const existing = existingRequest.result;
+        const expectedMutation = options.expectedMutationId ?? null;
+        const actualMutation = existing?.mutationId ?? null;
+        const outdated = expectedSpecified && actualMutation !== expectedMutation;
+        const unresolved = Boolean(existing?.localConcurrentConflict);
+        if (!options.allowRemoteMerge && (outdated || unresolved)) {
+          // Nunca regravar a coleta da outra aba. Guardar também a tentativa
+          // conflitante para comparação posterior, com IDs e respostas intactos.
+          const conflictId = 'CONFLICT-LOCAL_CONCURRENT_EDIT-' + audit.auditId + '-' +
+            (crypto.randomUUID?.() || (Date.now() + '-' + Math.random().toString(36).slice(2)));
+          failure = Object.assign(new Error(
+            'Outra aba alterou esta auditoria. As duas versões foram preservadas no Centro de Auditorias; confira o conflito antes de continuar.'
+          ), { code: 'LOCAL_CONCURRENT_EDIT', conflictId });
+          const conflict = {
+            conflictId, sourceAuditId: audit.auditId,
+            environmentId: audit.environmentId,
+            ownerId: audit.ownerId || existing?.ownerId || null,
+            reason: 'LOCAL_CONCURRENT_EDIT', resolutionState: 'UNRESOLVED',
+            createdAt: new Date().toISOString(),
+            localSnapshot: existing ? structuredClone(existing) : null,
+            remoteSnapshot: structuredClone(audit), evidenceManifest: []
+          };
+          const request = tx.objectStore(STORES.CONFLICTS).add(conflict);
+          request.onerror = () => { failure = request.error; tx.abort(); };
+          if (existing) {
+            const flagged = store.put({
+              ...existing, syncState: 'CONFLICT', localConcurrentConflict: true,
+              syncError: 'Alterações em duas abas; versões preservadas para revisão.'
+            });
+            flagged.onerror = () => { failure = flagged.error; tx.abort(); };
+          }
+          return;
+        }
         // A revisão confirmada pelo servidor nunca pode diminuir por causa
         // de um formulário local aberto antes da sincronização.
         if (existing && !options.allowRemoteMerge)
@@ -127,7 +162,12 @@ const AUDIT_STORAGE = (() => {
           put();
         };
       };
-      tx.oncomplete = () => resolve(audit);
+      tx.oncomplete = () => {
+        // A transação que preservou o conflito foi concluída corretamente,
+        // mas NÃO equivale a salvar a tentativa como auditoria principal.
+        if (failure?.code === 'LOCAL_CONCURRENT_EDIT') reject(failure);
+        else resolve(audit);
+      };
       tx.onabort = () => reject(failure || tx.error || new Error('Transação local cancelada.'));
       tx.onerror = () => {};
     });
@@ -155,17 +195,19 @@ const AUDIT_STORAGE = (() => {
         // for o mesmo. Sinalizar divergência para análise manual.
         const missingAnswers = Boolean(current &&
           AUDIT_SYNC_CORE.hasMissingCollectedAnswers(current, remote));
-        superseded = Boolean(current && current.mutationId !== sentMutationId) || missingAnswers;
+        const safetyHold = Boolean(current?.localConcurrentConflict || current?.restoreReviewRequired);
+        superseded = Boolean(current && current.mutationId !== sentMutationId) ||
+          missingAnswers || safetyHold;
         result = superseded ? {
           ...current,
           ownerId: current.ownerId || remote.ownerId,
           localOwnerKey: current.ownerId || remote.ownerId ? null : current.localOwnerKey,
           serverRevision: Math.max(Number(current.serverRevision || 0), Number(remote.serverRevision || 0)),
           lastSyncedAt: remote.lastSyncedAt || current.lastSyncedAt,
-          syncState: missingAnswers || current.syncState === 'CONFLICT' ? 'CONFLICT' : 'PENDING',
+          syncState: missingAnswers || safetyHold || current.syncState === 'CONFLICT' ? 'CONFLICT' : 'PENDING',
           syncError: missingAnswers
             ? 'A confirmação remota não contém respostas locais; dados preservados para comparação.'
-            : current.syncState === 'CONFLICT' ? current.syncError : null
+            : safetyHold || current.syncState === 'CONFLICT' ? current.syncError : null
         } : remote;
         const put = store.put(result);
         put.onerror = () => { failure = put.error; tx.abort(); };
