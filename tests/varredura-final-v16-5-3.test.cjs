@@ -26,6 +26,7 @@ function createCompletionFixture(options = {}) {
     let writes=0, notifications=0;
     const evidenceSaveFinished = Promise.resolve();
     const localSaveQueue = Promise.resolve();
+    const persistedMutations = new Map([['AUDITORIA-FICTICIA-PARA-TESTE',null]]);
     const AUDIT_VALIDATION = {review(){return {valid:true,errors:[]}}};
     const AUDIT_DATA = {STATUS:{COMPLETED:'COMPLETED'},STEPS:[{id:'identification'}]};
     const AUDIT_STORAGE = {async saveAudit(record){
