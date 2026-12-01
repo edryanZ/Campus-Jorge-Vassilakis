@@ -215,3 +215,16 @@ Relatório complementar: `docs/revisao-sincronizacao-v16-2-2026-10-28.md`.
 - Consultas e decisões administrativas retardadas e cartões de ocupação são descartados após logout/mudança de conta.
 - SQL de produção inspecionado sem alterar: policies ativas, RLS e funções ADMIN/colaboração exigem autorização. Alertas de SECURITY DEFINER requerem acompanhamento, mas não foi confirmada vulnerabilidade nas funções inspecionadas.
 - Adicionados 13 testes simulados de segurança (13 aprovações V8), sem testes completos Node/Chromium/Android com contas reais. Cache PWA v16.5.10. **main continua v16.5.6**.
+
+
+## 01/12/2026 — Prioridade 5: coerência de coleta, retificação e indicadores de estado (v16.5.11; somente branch)
+
+- Validação de contagens inteiras/não negativas e números finitos; coerência de LED/fluorescente/outras e funcionamento/defeitos com total; quantidades coerentes de ar-condicionado; fonte de medição e memória de estimativas.
+- Limites conservadores para detectar erros de unidade em temperatura, ruído e iluminância, sem classificar desempenho ambiental.
+- Bloqueio de conclusão com dados incoerentes, campos obrigatórios, revisões incompletas, datas inválidas ou não conformidade sem descrição. Rascunhos continuam salvos.
+- `validity.badInput` não substitui resposta anterior por vazio. A interface bloqueia avanço, conclusão e fechamento até corrigir o número ilegível, sem inventar zero.
+- Distinção visual entre rascunho sem respostas, etapas revisadas, status `COMPLETED` e sincronização `SYNCED`.
+- Retificação cria nova auditoria com ID próprio, motivo e referência ao registro concluído/sincronizado anterior, conservando auditoria e evidências originais. Não publica resultados automaticamente.
+- `audit-remote.js` faz revisão de `COMPLETED` antes das RPCs próprias/compartilhadas; **não** substitui a validação que ainda deve ser homologada no PostgreSQL.
+- `sw.js` incrementado para v16.5.11. Novo arquivo de teste: `tests/validacao-e-retificacao-v16-5-11.test.cjs` (24/24 simulações aprovadas). Testes anteriores de varredura e integridade: 9/9 cada após atualizar fixture do ZIP transacional. Node CLI/browser/Android e backend de produção não testados.
+- `main` e dados reais do Supabase não foram modificados; não foram executadas GitHub Actions.
