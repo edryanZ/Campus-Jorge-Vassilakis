@@ -7,3 +7,13 @@ upload/
 node_modules/
 dist/
 .vercel/
+# Proteção de bases, backups e chaves privadas do CJV
+backups/
+*.dump
+*.tar.gz.age
+*.age
+pgpass.conf
+*.pgpass
+identity.txt
+identidade.txt
+CJV-CHAVES/
