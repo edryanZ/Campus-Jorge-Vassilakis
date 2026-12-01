@@ -182,3 +182,13 @@ Relatório complementar: `docs/revisao-sincronizacao-v16-2-2026-10-28.md`.
 - Criados gerador de backup criptografado `scripts/backup_seguro_cjv.py`, dez testes locais (passaram) e procedimento de execução/recuperação externa. Operação falha quando falta qualquer objeto do Storage ou quando banco muda durante o dump.
 - A cópia real do banco ainda exige credenciais locais autorizadas e guarda do segredo fora do Git; apenas o plano, o script e seus testes foram produzidos. Não afirmar que a exportação está concluída.
 - Atenção: registro de migrações do Supabase contém quatro entradas, enquanto o Git traz seis arquivos de migração, em razão de duas alterações posteriores não registradas. Não reaplicar migrações antigas automaticamente.
+
+
+## 01/12/2026 — Prioridade 2: proteção de concorrência local (v16.5.8, branch isolada)
+
+- Corrigido salvamento de snapshots desatualizados entre duas abas do mesmo navegador, sem aumentar a versão do IndexedDB e sem tocar no Supabase.
+- O `mutationId` esperado é checado na transação local e a cópia rejeitada é preservada com o registro mais recente em `conflicts`. A auditoria fica em `CONFLICT`.
+- Confirmação remota tardia não limpa o estado de revisão; conclusão de auditoria também participa do bloqueio.
+- Na interface, abas antigas deixam de editar após persistir a tentativa; histórico apresenta ambas as versões em leitura e reconhecimento consciente mantendo principal sem apagar cópias.
+- Adicionados 13 testes de concorrência, rollback de falha, revisão antiga e reconhecimento manual. Executados como simulações JavaScript V8 (13 aprovados); testes Node reais e navegador/Android ainda pendentes.
+- Cache PWA incrementado para `campus-auditoria-v16-5-8-concorrencia-local`. Produção permanece v16.5.6.
