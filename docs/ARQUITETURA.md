@@ -15,3 +15,6 @@ O sistema do Campus Jorge Vassilakis é uma aplicação estática HTML/CSS/JavaS
 O controle de acesso efetivo é feito pelas RLS e funções SQL verificadas no servidor; esconder botões no frontend não garante autorização. Mudanças de esquema ou RPC exigem testes de ADMIN, AUDITOR e participação compartilhada. Não executar scripts SQL históricos cancelados.
 
 Consulte `README.md`, `docs/historico-alteracoes.md` e `docs/seguranca/revisao-20261114.md`.
+
+
+A branch v16.5.8 adiciona ao `audit-storage.js` proteção de concorrência por `mutationId` esperado, usando uma transação IndexedDB `audits` + `conflicts`. O `audit-app.js` memoriza a última mutação persistida por aba, preserva tentativas conflitantes, bloqueia o formulário antigo e permite comparação/reconhecimento consciente no histórico. O cache PWA é versionado. Ver `docs/seguranca/prioridade-2-concorrencia-local-20261201.md`.
