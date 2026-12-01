@@ -21,3 +21,8 @@ Auditorias importadas recebem estado **CONFLICT**, exigindo conferência manual;
 ## Backup completo externo — prioridade 1
 
 O ZIP local da interface **não** substitui backup do PostgreSQL, das contas, revisões e objetos binários do Supabase Storage nem inclui o inventário auxiliar de tombos. A rotina de recuperação externa foi preparada em `scripts/backup_seguro_cjv.py` e documentada em `docs/seguranca/prioridade-1-kit-backup-20261201.md`; armazena um dump e os arquivos físicos em arquivo criptografado com chave pública do operador. Falta realizar uma exportação real e uma restauração de teste isolada. Não copiar senhas, chaves privadas nem backups para este repositório.
+
+
+## Colisão de duas abas (prioridade 2, branch v16.5.8)
+
+O editor informa o último `mutationId` persistido e o IndexedDB compara esse valor na mesma transação que gravaria a nova auditoria. Caso outra aba tenha salvado antes, a tentativa fica em `conflicts` junto da versão anterior, a auditoria principal fica em `CONFLICT` e o editor antigo não pode continuar editando. Confirmações RPC atrasadas não eliminam essa quarentena. O histórico apresenta as duas versões em leitura, e o usuário autenticado pode reconhecer a decisão de manter a versão principal sem eliminar snapshots. Reentrada de dados da tentativa antiga é **manual**, com consentimento explícito. A alteração é apenas de metadados/snapshots locais, sem SQL de produção. A validação em navegador real ainda está pendente.
