@@ -345,7 +345,10 @@ const AUDIT_APP = (() => {
   // modificar o rascunho. O resumo do histórico não é um relatório de dados.
   function renderLocalAuditDetails(item, mapId, source = 'local') {
     if (!item) return;
-    title.textContent = source === 'remote' ? 'Dados no Supabase' : 'Dados neste dispositivo';
+    title.textContent = source === 'remote' ? 'Dados no Supabase'
+      : source === 'conflict-current' ? 'Conflito: versão já salva'
+        : source === 'conflict-attempt' ? 'Conflito: tentativa de outra aba'
+          : 'Dados neste dispositivo';
     const sections = [
       ['identification', 'Identificação'], ['lighting', 'Iluminação'],
       ['airConditioning', 'Climatização'], ['equipment', 'Equipamentos'],
@@ -385,7 +388,13 @@ const AUDIT_APP = (() => {
       return rows ? `<section class="public-audit-section"><h3>${label}</h3>${rows}</section>` : '';
     }).filter(Boolean);
     content.innerHTML = `<div class="audit-history">
-      <p class="audit-note">${source === 'remote' ? 'Consulta somente leitura dos dados confirmados no Supabase. Nenhum registro local será substituído.' : 'Consulta somente leitura dos dados armazenados neste navegador. A sincronização remota é verificada separadamente.'}</p>
+      <p class="audit-note">${source === 'remote'
+        ? 'Consulta somente leitura dos dados confirmados no Supabase. Nenhum registro local será substituído.'
+        : source === 'conflict-current'
+          ? 'Versão anterior preservada na ocorrência do conflito. Nenhuma mudança será gravada ao consultar.'
+          : source === 'conflict-attempt'
+            ? 'Tentativa de edição feita em outra aba. Esta cópia está guardada no histórico, mas NÃO foi aplicada à auditoria principal.'
+            : 'Consulta somente leitura dos dados armazenados neste navegador. A sincronização remota é verificada separadamente.'}</p>
       <p class="sync-badge">${escapeHtml(syncLabel(item.syncState))} · revisão remota ${Number(item.serverRevision || 0)}</p>
       ${blocks.length ? blocks.join('') : '<p>Nenhum campo preenchido encontrado nesta cópia.</p>'}
       <p>${Number(item.evidenceIds?.length || 0)} fotografia(s) referenciada(s) neste registro.</p>
@@ -437,7 +446,15 @@ const AUDIT_APP = (() => {
         !AUDIT_SYNC_CORE.isRecoveryAudit(item) &&
         (access.admin || AUDIT_SYNC_CORE.ownerKey(item) === owner ||
          (item.ownerId == null && AUDIT_SYNC_CORE.ownerKey(item) === deviceKey)));
-      const recoveries = access.admin ? await AUDIT_STORAGE.listRecoveries(target.environmentId) : {legacy:[],conflicts:[]};
+      const fullRecoveries = await AUDIT_STORAGE.listRecoveries(target.environmentId);
+      const recoveries = {
+        legacy: access.admin ? fullRecoveries.legacy : [],
+        conflicts: fullRecoveries.conflicts.filter(item =>
+          access.admin || item.ownerId === owner ||
+          (item.ownerId == null &&
+            (AUDIT_SYNC_CORE.ownerKey(item.localSnapshot || {}) === deviceKey ||
+             AUDIT_SYNC_CORE.ownerKey(item.remoteSnapshot || {}) === deviceKey)))
+      };
       const evidenceByAudit = new Map(await Promise.all(locals.map(async item =>
         [item.auditId, await AUDIT_STORAGE.evidenceSummary(item.auditId)])));
       if (!isCurrent()) return;
@@ -447,6 +464,7 @@ const AUDIT_APP = (() => {
         const cards = [];
         for (const item of locals) {
           const allowedResume = item.status !== AUDIT_DATA.STATUS.COMPLETED &&
+            !item.localConcurrentConflict && !item.restoreReviewRequired &&
             (AUDIT_SYNC_CORE.ownerKey(item) === owner ||
              (item.ownerId == null && AUDIT_SYNC_CORE.ownerKey(item) === deviceKey));
           cards.push(`<article><strong>Este dispositivo · ${escapeHtml(statusLabel(item.status))}</strong>
@@ -473,7 +491,16 @@ const AUDIT_APP = (() => {
           cards.push(`<article><strong>Cópia antiga de recuperação</strong><span>${escapeHtml(new Date(item.updatedAt).toLocaleString('pt-BR'))}</span><small>Preservada, sem sincronização automática</small></article>`);
         }
         for (const item of recoveries.conflicts) {
-          cards.push(`<article><strong>Conflito preservado</strong><small>As duas versões foram mantidas; verifique antes de sincronizar.</small></article>`);
+          const isLocal = item.reason === 'LOCAL_CONCURRENT_EDIT';
+          cards.push(`<article><strong>${isLocal ? 'Conflito entre abas' : 'Conflito preservado'}</strong>
+            <small>${escapeHtml(isLocal
+              ? 'Duas versões locais preservadas: a tentativa de outra aba não substituiu a auditoria.'
+              : 'As duas versões foram mantidas para comparação antes de sincronizar.')}</small>
+            ${item.localSnapshot
+              ? `<button type="button" data-conflict-current="${escapeHtml(item.conflictId)}">Ver versão preservada</button>` : ''}
+            ${item.remoteSnapshot
+              ? `<button type="button" data-conflict-attempt="${escapeHtml(item.conflictId)}">${isLocal ? 'Ver tentativa da outra aba' : 'Ver segunda versão'}</button>` : ''}
+            </article>`);
         }
         const state = remoteItems === null
           ? '<p class="audit-note">Consultando o Supabase em segundo plano…</p>'
@@ -485,6 +512,15 @@ const AUDIT_APP = (() => {
           button.addEventListener('click', () => {
             const item = locals.find(record => record.auditId === button.dataset.localDetails);
             if (item) renderLocalAuditDetails(item, mapId);
+          }));
+        content.querySelectorAll('[data-conflict-current], [data-conflict-attempt]').forEach(button =>
+          button.addEventListener('click', () => {
+            const current = Boolean(button.dataset.conflictCurrent);
+            const id = current ? button.dataset.conflictCurrent : button.dataset.conflictAttempt;
+            const entry = recoveries.conflicts.find(value => value.conflictId === id);
+            const snapshot = current ? entry?.localSnapshot : entry?.remoteSnapshot;
+            if (snapshot && isCurrent()) renderLocalAuditDetails(snapshot, mapId,
+              current ? 'conflict-current' : 'conflict-attempt');
           }));
         content.querySelectorAll('[data-remote-details]').forEach(button =>
           button.addEventListener('click', async () => {
