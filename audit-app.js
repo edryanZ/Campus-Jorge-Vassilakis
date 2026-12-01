@@ -442,7 +442,10 @@ const AUDIT_APP = (() => {
           : source === 'conflict-attempt'
             ? 'Tentativa de edição feita em outra aba. Esta cópia está guardada no histórico, mas NÃO foi aplicada à auditoria principal.'
             : 'Consulta somente leitura dos dados armazenados neste navegador. A sincronização remota é verificada separadamente.'}</p>
-      <p class="sync-badge">${escapeHtml(syncLabel(item.syncState))} · revisão remota ${Number(item.serverRevision || 0)}</p>
+      <p class="sync-badge">${escapeHtml(statusLabel(item.status))} · ${escapeHtml(syncLabel(item.syncState))} · revisão remota ${Number(item.serverRevision || 0)}</p>
+      ${item.correctionOfAuditId
+        ? `<p class="audit-note"><strong>Retificação da auditoria:</strong> ${escapeHtml(item.correctionOfAuditId)}. <strong>Justificativa:</strong> ${escapeHtml(item.correctionReason || '')}. O registro original permanece inalterado.</p>`
+        : ''}
       ${blocks.length ? blocks.join('') : '<p>Nenhum campo preenchido encontrado nesta cópia.</p>'}
       <p>${Number(item.evidenceIds?.length || 0)} fotografia(s) referenciada(s) neste registro.</p>
       <button class="audit-secondary" type="button" data-back-history>Voltar ao histórico</button>
@@ -524,6 +527,7 @@ const AUDIT_APP = (() => {
           cards.push(`<article><strong>Este dispositivo · ${escapeHtml(statusLabel(item.status))}</strong>
             <span>${escapeHtml(new Date(item.updatedAt).toLocaleString('pt-BR'))}</span>
             <small class="sync-badge">${escapeHtml(syncLabel(item.syncState))}</small>
+            <small>Revisão das etapas: ${AUDIT_VALIDATION.requiredSteps.filter(step => item.reviewedSteps?.[step] === true).length} de ${AUDIT_VALIDATION.requiredSteps.length}.</small>
             ${evidenceStatusMarkup(evidenceByAudit.get(item.auditId))}
             ${missingPhotosByAudit.get(item.auditId)
               ? `<small>⚠ ${missingPhotosByAudit.get(item.auditId)} arquivo(s) de fotografias não disponíveis neste dispositivo.</small>`
@@ -938,6 +942,8 @@ const AUDIT_APP = (() => {
     title.textContent = step.title;
     environmentLabel.textContent = `${environment.blockName} · ${environment.roomNumber ? `Sala ${environment.roomNumber} — ` : ''}${environment.name}`;
     const progress = Math.round(((stepIndex + 1) / AUDIT_DATA.STEPS.length) * 100);
+    const reviewedCount = AUDIT_VALIDATION.requiredSteps.filter(id =>
+      audit.reviewedSteps?.[id] === true).length;
     const sectionChecklist = AUDIT_VALIDATION.requiredSteps.includes(step.id)
       ? `<label class="audit-review-confirm full">
           <input data-review-confirm type="checkbox" ${audit.reviewedSteps?.[step.id] ? 'checked' : ''}>
@@ -950,7 +956,7 @@ const AUDIT_APP = (() => {
       ${stepIndex === 0 && !AUDIT_SYNC_CORE.hasCollectedAnswers(audit)
         ? '<p class="audit-note">Ainda não há respostas de coleta neste rascunho. A data e a hora podem ter sido preenchidas automaticamente. Se você já preencheu dados em outra ocasião, consulte o histórico antes de continuar.</p>'
         : ''}
-      <p class="audit-note">Situação: ${escapeHtml(statusLabel(audit.status))} · ${escapeHtml(syncLabel(audit.syncState))}. Salvar ou sincronizar não conclui a revisão.</p>
+      <p class="audit-note">Situação: ${escapeHtml(statusLabel(audit.status))} · ${escapeHtml(syncLabel(audit.syncState))} · ${reviewedCount} de ${AUDIT_VALIDATION.requiredSteps.length} etapas revisadas. Salvar ou sincronizar não conclui a auditoria.</p>
       ${audit.correctionOfAuditId
         ? `<p class="audit-note"><strong>Retificação vinculada:</strong> ${escapeHtml(audit.correctionOfAuditId)}. A auditoria original permanece preservada.</p>`
         : ''}
@@ -2027,7 +2033,13 @@ const AUDIT_APP = (() => {
   let centerSearchTimer = null;
 
   function centerStatus(item) {
-    return item.status === 'COMPLETED' ? 'Concluída' : item.status === 'IN_PROGRESS' ? 'Em andamento' : 'Rascunho';
+    if (item.status === 'COMPLETED') return 'Concluída';
+    // O Supabase pode confirmar um rascunho com apenas a data automática.
+    // Não confundir sincronização com coleta efetivamente preenchida.
+    if (!item.remoteOnly && !item.occupancyOnly && !item.publicOnly &&
+        !AUDIT_SYNC_CORE.hasCollectedAnswers(item))
+      return 'Sem respostas de coleta';
+    return item.status === 'IN_PROGRESS' ? 'Em andamento' : 'Rascunho';
   }
 
   function renderCenter() {
@@ -2065,6 +2077,8 @@ const AUDIT_APP = (() => {
         ? `${centerStatus(item)} · Ambiente ocupado por outro auditor · ${item.updatedAt ? new Date(item.updatedAt).toLocaleString('pt-BR') : 'Sem data'}`
         : `${centerStatus(item)} · ${item.syncState === 'SYNCED' ? 'Sincronizada' : item.syncState === 'CONFLICT' ? 'Conflito preservado' : item.remoteOnly ? 'No Supabase' : 'Local / pendente'} · ${item.updatedAt ? new Date(item.updatedAt).toLocaleString('pt-BR') : 'Sem data'}`;
       if (item.responsibleName) info.textContent += ` · Responsável: ${item.responsibleName}`;
+      if (item.correctionOfAuditId)
+        info.textContent += ` · Retificação vinculada: ${item.correctionOfAuditId}`;
       const action = document.createElement('button');
       action.type = 'button';
       const published = Boolean(item.publicOnly || item.isPublic);
