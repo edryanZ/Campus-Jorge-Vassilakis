@@ -348,6 +348,77 @@ const AUDIT_REMOTE = (() => {
     ];
   }
 
+  // Recuperação EXPLÍCITA, iniciada pelo auditor, de fotos presentes no
+  // Storage, mas ausentes no aparelho. Nunca sobrescreve uma foto local.
+  async function recoverMissingEvidence(auditId) {
+    if (!client || !navigator.onLine) throw Error('Conecte-se à internet para recuperar fotografias.');
+    const user = await sessionUser();
+    const access = await getAccess({ forceRefresh: true });
+    if (!user || !access?.canAudit || access.offline || access.userId !== user.id)
+      throw Error('Entre com a conta autorizada para recuperar fotografias.');
+    const audit = await AUDIT_STORAGE.getAudit(auditId);
+    if (!audit || audit.ownerId !== user.id)
+      throw Error('A recuperação de fotografias está disponível apenas para o responsável pela auditoria.');
+    const referenced = [...new Set(audit.evidenceIds || [])];
+    if (referenced.length > 1000)
+      throw Error('Há fotografias demais para recuperação nesta operação.');
+    const localEvidence = await AUDIT_STORAGE.listEvidenceByAudit(auditId);
+    const local = new Map(localEvidence.map(item => [item.evidenceId, item]));
+    const missing = referenced.filter(id => {
+      const entry = local.get(id);
+      return !(entry?.blob instanceof Blob && entry.blob.size > 0);
+    });
+    const response = { requested: missing.length, recovered: 0, skipped: 0, errors: [] };
+    for (let pos = 0; pos < missing.length; pos += 25) {
+      const batch = missing.slice(pos, pos + 25);
+      const result = await client.from('audit_evidence')
+        .select('id,audit_id,owner_id,storage_path,size_bytes,content_sha256,mime_type,captured_at,file_name')
+        .eq('audit_id', auditId).in('id', batch);
+      if (result.error) throw result.error;
+      const rows = new Map((result.data || []).map(item => [item.id, item]));
+      for (const id of batch) {
+        const row = rows.get(id);
+        if (!row) {
+          response.errors.push('Uma fotografia referenciada não foi encontrada no servidor.');
+          continue;
+        }
+        try {
+          const size = Number(row.size_bytes || 0);
+          const hash = String(row.content_sha256 || '');
+          const mimeType = row.mime_type || 'application/octet-stream';
+          if (row.audit_id !== auditId || row.owner_id !== user.id ||
+              !/^[0-9a-f]{64}$/.test(hash) ||
+              !Number.isSafeInteger(size) || size < 1 || size > 10 * 1024 * 1024 ||
+              row.storage_path !== AUDIT_SYNC_CORE.storagePath(user.id, auditId, id, hash, mimeType))
+            throw Error('Metadados da fotografia não conferem com a auditoria.');
+          const downloaded = await client.storage.from(config.evidenceBucket || 'audit-evidence')
+            .download(row.storage_path);
+          if (downloaded.error) throw downloaded.error;
+          const blob = downloaded.data;
+          if (!(blob instanceof Blob) || blob.size !== size || await sha256(blob) !== hash)
+            throw Error('Fotografia recuperada com tamanho ou SHA-256 divergente.');
+          const currentUser = await sessionUser();
+          if (currentUser?.id !== user.id)
+            throw Error('A conta mudou durante a recuperação; operação interrompida.');
+          const saved = await AUDIT_STORAGE.saveRecoveredEvidence({
+            auditId, ownerId: user.id, evidenceId: id, blob, mimeType,
+            storagePath: row.storage_path, sha256: hash,
+            description: row.file_name || id, createdAt: row.captured_at
+          });
+          if (saved.saved) response.recovered++;
+          else response.skipped++;
+        } catch (error) {
+          if ((await sessionUser())?.id !== user.id)
+            throw Error('A conta mudou durante a recuperação; interrompida por segurança.');
+          // Não regravar, excluir ou falsificar evidências que falharam.
+          response.errors.push(error?.message || 'Não foi possível validar uma fotografia.');
+        }
+      }
+    }
+    if (response.recovered) dispatch('audit:local-updated', { auditId });
+    return response;
+  }
+
   async function preserveConflict(local, remote, reason = 'REVISION') {
     const conflict = {
       conflictId: AUDIT_SYNC_CORE.conflictId(local, remote, reason),
@@ -784,7 +855,7 @@ const AUDIT_REMOTE = (() => {
   return Object.freeze({
     configured, client, sessionUser, ownerKey, signIn, signOut, requestAccount, getAccess, approveLegacyAdoption, listAccessRequests, reviewAccessRequest, setPublication, getPublishedAudit, onAuthStateChange,
     findRemoteActive, listActiveOccupancy, requestAuditParticipation, listMyParticipation, listAuditParticipationRequests, reviewAuditParticipation, getSharedAudit, resumeOrCreateActive, syncAudit, scheduleSync, flushSync, syncPending,
-    pullRemote, listPublic, listAccessibleAudits, listPrivateHistory, getPrivateHistoryRecord, preserveConflict
+    pullRemote, recoverMissingEvidence, listPublic, listAccessibleAudits, listPrivateHistory, getPrivateHistoryRecord, preserveConflict
   });
 })();
 
