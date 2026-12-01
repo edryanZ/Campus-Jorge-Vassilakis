@@ -314,8 +314,16 @@ const AUDIT_REMOTE = (() => {
   }
 
   async function syncEvidenceForAudit(auditId, userId) {
-    const items = await AUDIT_STORAGE.listEvidenceByAudit(auditId);
+    const [record, stored] = await Promise.all([
+      AUDIT_STORAGE.getAudit(auditId), AUDIT_STORAGE.listEvidenceByAudit(auditId)
+    ]);
+    if (!record) throw Error('Auditoria local ausente ao confirmar fotografias.');
+    const ids = new Set(record.evidenceIds || []);
+    // Evidência criada em conflito mas não anexada à auditoria PRINCIPAL
+    // fica preservada no dispositivo, porém não pode gerar upload órfão.
+    const items = stored.filter(item => ids.has(item.evidenceId));
     for (const item of items) {
+      if (item.syncState === 'CONFLICT') continue;
       if (item.syncState === 'SYNCED' && item.remoteVerifiedAt) continue;
       if (!navigator.onLine) { item.syncState = 'PENDING'; await AUDIT_STORAGE.saveEvidence(item); continue; }
       try { await syncOneEvidence(item, userId); }
@@ -324,7 +332,20 @@ const AUDIT_REMOTE = (() => {
         await AUDIT_STORAGE.saveEvidence(item);
       }
     }
-    return AUDIT_STORAGE.listEvidenceByAudit(auditId);
+    const refreshed = (await AUDIT_STORAGE.listEvidenceByAudit(auditId))
+      .filter(item => ids.has(item.evidenceId));
+    const present = new Set(refreshed.map(item => item.evidenceId));
+    // Nunca sinalizar sincronização completa quando o manifesto cita uma
+    // fotografia cuja linha ou cujos bytes não existem neste dispositivo.
+    return [
+      ...refreshed.map(item => item.syncState === 'CONFLICT'
+        ? { ...item, syncState: 'ERROR', syncError: 'Fotografia em conflito, exige revisão.' }
+        : item),
+      ...[...ids].filter(id => !present.has(id)).map(id => ({
+        evidenceId: id, auditId, syncState: 'ERROR',
+        syncError: 'ID de fotografia presente no manifesto, mas não encontrado no dispositivo.'
+      }))
+    ];
   }
 
   async function preserveConflict(local, remote, reason = 'REVISION') {
