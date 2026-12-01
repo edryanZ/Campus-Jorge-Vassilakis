@@ -24,3 +24,6 @@ A v16.5.9 na branch de testes acrescenta `saveEvidenceWithAudit` (transação `a
 
 
 A branch v16.5.10 implementa isolamento de sessões no `audit-app.js`: máscara síncrona das superfícies privadas, persistência posterior, cópia temporária em memória quando o IndexedDB falha e recuperação apenas pelo mesmo editor autenticado. O `audit-remote.js` limita cache de ADMIN offline, revalida perfis e cancela envios pendentes quando o usuário muda, sem cancelar em eventos repetidos da mesma conta. As políticas RLS e RPC foram auditadas somente para leitura; a produção não foi alterada. Cache PWA: `campus-auditoria-v16-5-10-acesso-privado`.
+
+
+A branch v16.5.11 reforça `audit-validation.js` (validação numérica e cruzada), `audit-app.js` (bloqueio de avanço/conclusão e captura segura de campo numérico inválido), `audit-remote.js` (validação de registros concluídos antes de RPC), histórico/Central (estados de coleta, revisão e sincronização separados) e fluxo de retificação como novo registro `correctionOfAuditId`/`correctionReason`/`correctionCreatedAt`. Nenhuma RPC, RLS ou tabela real foi alterada. Cache PWA: `campus-auditoria-v16-5-11-validacao-coleta`. Falta verificação de backend contra clientes externos e homologação real.
