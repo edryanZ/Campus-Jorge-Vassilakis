@@ -18,3 +18,6 @@ Consulte `README.md`, `docs/historico-alteracoes.md` e `docs/seguranca/revisao-2
 
 
 A branch v16.5.8 adiciona ao `audit-storage.js` proteção de concorrência por `mutationId` esperado, usando uma transação IndexedDB `audits` + `conflicts`. O `audit-app.js` memoriza a última mutação persistida por aba, preserva tentativas conflitantes, bloqueia o formulário antigo e permite comparação/reconhecimento consciente no histórico. O cache PWA é versionado. Ver `docs/seguranca/prioridade-2-concorrencia-local-20261201.md`.
+
+
+A v16.5.9 na branch de testes acrescenta `saveEvidenceWithAudit` (transação `audits` + `evidence` + `conflicts`) e `readBackupSnapshot` (leitura atômica de três stores), integra recuperação do ZIP v16.5.7 e inclui `saveRecoveredEvidence` (somente se Blob ausente, conferindo propriedade e referência dentro da transação). O `audit-remote.js` valida SHA-256/tamanho/caminho antes do download autenticado e só envia evidências pertencentes a `audit.evidenceIds`. O histórico fornece ação explícita para baixar fotos ausentes. Cache PWA: `campus-auditoria-v16-5-9-fotografias-integrais`. Esta integração permanece sem homologação em navegador/Android.
