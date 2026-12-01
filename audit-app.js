@@ -30,7 +30,7 @@ const AUDIT_APP = (() => {
   const now = () => new Date().toISOString();
   const escapeHtml = value => String(value ?? '').replace(/[&<>'"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[char]));
 
-  function createAudit(target, owner) {
+  function createAudit(target, owner, correction = null) {
     const timestamp = now();
     // O ISO é UTC; campos de data/hora da coleta usam o relógio local
     // do dispositivo para evitar registrar o dia seguinte à noite.
@@ -52,6 +52,12 @@ const AUDIT_APP = (() => {
       nonConformities: [],
       reviewedSteps: {},
       evidenceIds: [],
+      // Retificação é uma nova auditoria; a concluída fica intocada.
+      ...(correction ? {
+        correctionOfAuditId: correction.auditId,
+        correctionReason: correction.reason,
+        correctionCreatedAt: timestamp
+      } : {}),
       ownerId: owner?.startsWith('LOCAL:') ? null : owner,
       localOwnerKey: owner?.startsWith('LOCAL:') ? owner : null,
       isPublic: false,
@@ -63,7 +69,7 @@ const AUDIT_APP = (() => {
     };
   }
 
-  async function openAudit(mapId) {
+  async function openAudit(mapId, correction = null) {
     const target = AUDIT_DATA.getEnvironmentByMapId(mapId);
     if (!target) return;
     // Se outra auditoria estiver aberta, confirmar seu salvamento antes
@@ -115,7 +121,7 @@ const AUDIT_APP = (() => {
         if (requestId !== historyRequestId || modal.hidden || audit) return;
       }
       content.innerHTML = '<div class="audit-empty"><h3>Abrindo a sala…</h3><p>Conferindo seu rascunho. Se esta for uma nova auditoria, será necessário verificar a ocupação no servidor.</p></div>';
-      const task = openAuditLocked(target, owner, access, requestId).then(() => {
+      const task = openAuditLocked(target, owner, access, requestId, correction).then(() => {
         if (requestId === historyRequestId && !audit && !modal.hidden &&
             environment?.environmentId === target.environmentId &&
             title.textContent === 'Abrindo auditoria') {
@@ -191,7 +197,7 @@ const AUDIT_APP = (() => {
     saveState.textContent = 'Participação autorizada · dados compartilhados · edição online';
   }
 
-  async function openAuditLocked(target, owner, access, requestId) {
+  async function openAuditLocked(target, owner, access, requestId, correction = null) {
     // A pessoa pode selecionar outra sala enquanto o Supabase responde.
     // Não recuperar, assumir ou abrir um formulário de uma seleção antiga.
     const isCurrent = () => requestId === historyRequestId && !modal.hidden &&
@@ -212,6 +218,10 @@ const AUDIT_APP = (() => {
       if (!isCurrent()) return;
       local = await AUDIT_STORAGE.findActive(target.environmentId, deviceKey);
       if (!isCurrent()) return;
+    }
+    if (correction && local) {
+      window.alert('Existe uma auditoria em andamento para esta sala. Conclua ou resolva esse rascunho antes de registrar uma retificação.');
+      return;
     }
     // Já existe auditoria desta conta neste aparelho: abrir em seguida,
     // sem obrigar o usuário a esperar uma sequência de requisições remotas.
@@ -237,6 +247,10 @@ const AUDIT_APP = (() => {
         await AUDIT_STORAGE.saveAudit(ownedRemote, { allowRemoteMerge: true, enforceActiveUniqueness: true });
         local = ownedRemote;
       }
+    }
+    if (correction && ownedRemote) {
+      window.alert('Já existe uma auditoria ativa para esta sala no Supabase. Nenhuma retificação foi criada.');
+      return;
     }
     if (canCheckRemote && !ownedRemote) {
       // Mesmo que haja rascunho local legado, a sala ocupada por outra
@@ -280,16 +294,38 @@ const AUDIT_APP = (() => {
       await AUDIT_REMOTE.approveLegacyAdoption(local);
     }
     if (!local) {
+      if (correction) {
+        const original = await AUDIT_STORAGE.getAudit(correction.auditId);
+        const user = await AUDIT_REMOTE.sessionUser();
+        if (!isCurrent()) return;
+        if (!user || user.id !== owner || correction.ownerId !== owner ||
+            !original || original.auditId !== correction.auditId ||
+            original.ownerId !== owner ||
+            original.environmentId !== target.environmentId ||
+            original.status !== AUDIT_DATA.STATUS.COMPLETED ||
+            original.syncState !== 'SYNCED' ||
+            Number(original.serverRevision || 0) < 1 ||
+            !String(correction.reason || '').trim() ||
+            String(correction.reason).trim().length < 12) {
+          window.alert('A retificação exige uma auditoria concluída, sincronizada e pertencente à sua conta, além de justificativa de pelo menos 12 caracteres. Nenhum registro foi modificado.');
+          return;
+        }
+      }
       // Não iniciar rascunho novo offline sem conferir a ocupação global.
       // Uma auditoria já existente no dispositivo continua acessível offline.
       if (AUDIT_REMOTE.configured && (!navigator.onLine || access.offline)) {
         window.alert('Para iniciar uma nova auditoria, conecte-se à internet para verificar se o ambiente já está sendo auditado. Auditorias existentes neste dispositivo continuam preservadas.');
         return;
       }
-      const proposed = createAudit(environment, owner);
+      const proposed = createAudit(environment, owner, correction);
       if (AUDIT_REMOTE.configured && navigator.onLine && !access.offline && !owner.startsWith('LOCAL:')) {
         try {
           const result = await AUDIT_REMOTE.resumeOrCreateActive(proposed);
+          if (correction && (result.resumed ||
+              result.audit?.auditId !== proposed.auditId)) {
+            window.alert('O Supabase encontrou uma auditoria ativa diferente nesta sala. Ela não foi alterada e a retificação não foi criada.');
+            return;
+          }
           local = result.audit;
           if (!isCurrent()) return;
         } catch (error) {
@@ -871,6 +907,9 @@ const AUDIT_APP = (() => {
         ? '<p class="audit-note">Ainda não há respostas de coleta neste rascunho. A data e a hora podem ter sido preenchidas automaticamente. Se você já preencheu dados em outra ocasião, consulte o histórico antes de continuar.</p>'
         : ''}
       <p class="audit-note">Situação: ${escapeHtml(statusLabel(audit.status))} · ${escapeHtml(syncLabel(audit.syncState))}. Salvar ou sincronizar não conclui a revisão.</p>
+      ${audit.correctionOfAuditId
+        ? `<p class="audit-note"><strong>Retificação vinculada:</strong> ${escapeHtml(audit.correctionOfAuditId)}. A auditoria original permanece preservada.</p>`
+        : ''}
       <form id="auditForm" class="audit-form">${stepMarkup(step.id)}${sectionChecklist}</form>
       <nav class="audit-nav">
         <button type="button" class="audit-secondary" data-prev ${stepIndex === 0 ? 'disabled' : ''}>Voltar</button>
@@ -942,7 +981,8 @@ const AUDIT_APP = (() => {
         ${field('ncRecommendation', 'Recomendação', 'textarea')}${field('ncDeadline', 'Prazo sugerido', 'date')}
         <button class="audit-add" type="button" data-add-nc>+ Registrar não conformidade</button>
         <label class="full"><span>Adicionar evidência (arquivo ou câmera)</span><input data-evidence type="file" accept="image/jpeg,image/png,image/webp,image/heic" capture="environment" /></label><p class="audit-note">A evidência é salva primeiro neste dispositivo e enviada ao armazenamento privado somente após confirmação do Supabase.</p>`,
-      review: `<div class="audit-review"><h3>Revise antes de concluir</h3><p><strong>Ambiente:</strong> ${escapeHtml(environment.environmentId)}</p><p><strong>Auditor(a):</strong> ${escapeHtml(info.inspector || 'Não informado')}</p><p><strong>Não conformidades:</strong> ${audit.nonConformities.length}</p><p><strong>Evidências:</strong> ${audit.evidenceIds.length}</p><p>A conclusão preserva este registro no histórico. Não há classificação automática nesta etapa.</p></div>${field('conclusion', 'Conclusão geral', 'textarea')}`
+      review: `<div class="audit-review"><h3>Revise antes de concluir</h3><p><strong>Ambiente:</strong> ${escapeHtml(environment.environmentId)}</p>
+        ${audit.correctionOfAuditId ? `<p><strong>Retificação:</strong> registro anterior ${escapeHtml(audit.correctionOfAuditId)} · Motivo: ${escapeHtml(audit.correctionReason || '')}</p>` : ''}<p><strong>Auditor(a):</strong> ${escapeHtml(info.inspector || 'Não informado')}</p><p><strong>Não conformidades:</strong> ${audit.nonConformities.length}</p><p><strong>Evidências:</strong> ${audit.evidenceIds.length}</p><p>A conclusão preserva este registro no histórico. Não há classificação automática nesta etapa.</p></div>${field('conclusion', 'Conclusão geral', 'textarea')}`
     };
     return sections[id];
   }
