@@ -1776,6 +1776,9 @@ const AUDIT_APP = (() => {
     centerIsAdmin = false;
     centerCanAudit = false;
     centerLoadNote = '';
+    // Os cartões do bloco também podem exibir ocupação e nome do
+    // responsável. Removê-los ao trocar a conta; o mapa público permanece.
+    document.querySelectorAll?.('.block-environment-list')?.forEach(section => section.remove());
     adminPanel.hidden = true;
     adminList.replaceChildren();
     participationList.replaceChildren();
