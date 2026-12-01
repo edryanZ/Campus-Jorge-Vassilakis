@@ -1,18 +1,45 @@
 'use strict';
-// Revisão explícita antes da conclusão — sem criar indicadores ou notas fictícias.
+// Validação da coleta sem alterar respostas, inventar medições ou criar índices.
+// Valores em branco são "não informados", nunca automaticamente zero.
 const AUDIT_VALIDATION = (() => {
   const requiredSteps = Object.freeze([
     'lighting', 'airConditioning', 'equipment', 'waterWaste',
     'conditions', 'infrastructure', 'nonConformities'
   ]);
   const labels = Object.freeze({
-    lighting: 'Iluminação', airConditioning: 'Climatização',
-    equipment: 'Equipamentos', waterWaste: 'Água e resíduos',
-    conditions: 'Condições ambientais', infrastructure: 'Infraestrutura',
-    nonConformities: 'Não conformidades'
+    identification: 'Identificação', lighting: 'Iluminação',
+    airConditioning: 'Climatização', equipment: 'Equipamentos',
+    waterWaste: 'Água e resíduos', conditions: 'Condições ambientais',
+    infrastructure: 'Infraestrutura', nonConformities: 'Não conformidades',
+    review: 'Revisão e conclusão'
   });
+  const counts = Object.freeze({
+    identification: ['capacity'],
+    lighting: ['total','led','fluorescent','other','working','defective','damagedFixtures'],
+    airConditioning: ['units'],
+    equipment: ['computadores','monitores','impressoras','projetores','tvs','ventiladores','bebedouros']
+  });
+  const measurements = Object.freeze({
+    equipment: ['installedPower','estimatedConsumption'],
+    conditions: ['temperature','noiseDb','lux']
+  });
+  const fieldLabels = Object.freeze({
+    capacity:'Capacidade do ambiente',total:'Total de lâmpadas',
+    led:'Lâmpadas LED',fluorescent:'Lâmpadas fluorescentes',
+    other:'Outras lâmpadas',working:'Lâmpadas funcionando',
+    defective:'Lâmpadas defeituosas',damagedFixtures:'Luminárias danificadas',
+    units:'Unidades de ar-condicionado',computadores:'Computadores',
+    monitores:'Monitores',impressoras:'Impressoras',projetores:'Projetores',
+    tvs:'Televisores',ventiladores:'Ventiladores',bebedouros:'Bebedouros',
+    installedPower:'Potência instalada estimada (W)',
+    estimatedConsumption:'Consumo energético estimado (kWh/mês)',
+    temperature:'Temperatura (°C)',noiseDb:'Ruído medido (dB)',
+    lux:'Iluminância medida (lux)'
+  });
+  const hasValue = value => value !== null && value !== undefined &&
+    String(value).trim() !== '';
   function meaningful(value) {
-    if (value === null || value === undefined || value === '') return false;
+    if (value == null || value === '') return false;
     if (Array.isArray(value)) return value.some(meaningful);
     if (typeof value === 'object') return Object.values(value).some(meaningful);
     return String(value).trim().length > 0;
@@ -25,24 +52,129 @@ const AUDIT_VALIDATION = (() => {
     return date.getUTCFullYear() === year && date.getUTCMonth() + 1 === month &&
       date.getUTCDate() === day;
   }
+  const err = (step, message, field = null) => ({ step, message, field });
+  // Quantidades são INTEIRAS e não podem ser negativas. Não aceitar
+  // Infinity, notação exponencial ou uma cadeia que Number() interpreta como 0.
+  function countValue(value) {
+    if (typeof value === 'number') return Number.isSafeInteger(value) && value >= 0 ? value : null;
+    const text = String(value).trim();
+    return /^\d+$/.test(text) && Number.isSafeInteger(Number(text)) ? Number(text) : null;
+  }
+  function numericValue(value) {
+    if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+    const text = String(value).trim().replace(',', '.');
+    if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(text)) return null;
+    const number = Number(text);
+    return Number.isFinite(number) ? number : null;
+  }
+  function sectionErrors(step, data = {}) {
+    const issues = [];
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return issues;
+    for (const field of counts[step] || []) {
+      const raw = data[field];
+      if (!hasValue(raw)) continue;
+      if (countValue(raw) === null)
+        issues.push(err(step, (fieldLabels[field] || field) +
+          ': informe uma quantidade inteira, não negativa e válida.', field));
+    }
+    for (const field of measurements[step] || []) {
+      const raw = data[field];
+      if (!hasValue(raw)) continue;
+      const number = numericValue(raw);
+      if (number === null || (field !== 'temperature' && number < 0)) {
+        issues.push(err(step, (fieldLabels[field] || field) +
+          ': informe um número válido' + (field !== 'temperature' ? ' e não negativo.' : '.'), field));
+      } else if (field === 'temperature' && (number < -50 || number > 70)) {
+        // Faixa conservadora para detectar erros de digitação; não é
+        // um padrão de conforto nem uma nota de sustentabilidade.
+        issues.push(err(step, 'Temperatura: valor fora da faixa de conferência (-50 a 70 °C). Verifique a medição e a unidade.', field));
+      } else if (field === 'noiseDb' && number > 200) {
+        issues.push(err(step, 'Ruído medido: acima de 200 dB. Confira a unidade e o instrumento.', field));
+      } else if (field === 'lux' && number > 200000) {
+        issues.push(err(step, 'Iluminância: acima de 200.000 lux. Confira a unidade e o instrumento.', field));
+      }
+    }
+    if (step === 'lighting') {
+      const total = hasValue(data.total) ? countValue(data.total) : null;
+      const lamps = ['led','fluorescent','other'];
+      const present = lamps.filter(field => hasValue(data[field]));
+      const values = present.map(field => countValue(data[field]));
+      if (total !== null && values.every(value => value !== null)) {
+        const sum = values.reduce((n,v) => n + v,0);
+        if (sum > total)
+          issues.push(err(step, 'Iluminação: LED + fluorescentes + outras ultrapassam o total informado.', 'total'));
+        else if (present.length === lamps.length && sum !== total)
+          issues.push(err(step, 'Iluminação: a soma dos três tipos deve corresponder ao total de lâmpadas.', 'total'));
+      }
+      const functioning = ['working','defective'];
+      if (total !== null) {
+        for (const field of functioning) {
+          const value = hasValue(data[field]) ? countValue(data[field]) : null;
+          if (value !== null && value > total)
+            issues.push(err(step, (fieldLabels[field] || field) + ': não pode superar o total de lâmpadas.', field));
+        }
+        const working = hasValue(data.working) ? countValue(data.working) : null;
+        const defective = hasValue(data.defective) ? countValue(data.defective) : null;
+        if (working !== null && defective !== null && working + defective > total)
+          issues.push(err(step, 'Iluminação: funcionando + defeituosas ultrapassam o total de lâmpadas.', 'working'));
+      }
+    }
+    if (step === 'airConditioning') {
+      const units = hasValue(data.units) ? countValue(data.units) : null;
+      if (data.hasAC === 'Não' && units !== null && units > 0)
+        issues.push(err(step, 'Climatização: marcou “Não” para ar-condicionado, mas informou unidades instaladas.', 'hasAC'));
+      if (data.hasAC === 'Sim' && units === 0)
+        issues.push(err(step, 'Climatização: marcou “Sim” para ar-condicionado, mas informou zero unidades.', 'units'));
+    }
+    if (step === 'equipment' && hasValue(data.estimatedConsumption) &&
+        numericValue(data.estimatedConsumption) !== null &&
+        !String(data.calculationBasis || '').trim())
+      issues.push(err(step, 'Equipamentos: informe a fonte e a memória do cálculo do consumo estimado.', 'calculationBasis'));
+    if (step === 'conditions' &&
+        ['temperature','noiseDb','lux'].some(field => hasValue(data[field])) &&
+        !String(data.source || '').trim())
+      issues.push(err(step, 'Condições ambientais: informe a fonte das medições ou estimativas.', 'source'));
+    return issues;
+  }
   function review(record) {
     const data = record?.data || {};
     const errors = [];
     if (!String(data.identification?.inspector || '').trim())
-      errors.push({ step: 'identification', message: 'Informe o(a) auditor(a) responsável.' });
+      errors.push(err('identification','Informe o(a) auditor(a) responsável.','inspector'));
     if (!validLocalDate(data.identification?.date))
-      errors.push({ step: 'identification', message: 'Informe uma data válida para a coleta.' });
-    for (const step of requiredSteps) {
-      if (record?.reviewedSteps?.[step] !== true) {
-        errors.push({ step, message: 'Confirme a revisão da etapa: ' + labels[step] + '.' });
-      } else if (step !== 'nonConformities' && !meaningful(data[step])) {
-        errors.push({ step, message: labels[step] + ': registre ao menos um dado ou explique em Observações por que não foi avaliado.' });
+      errors.push(err('identification','Informe uma data válida para a coleta.','date'));
+    for (const step of ['identification',...requiredSteps]) {
+      errors.push(...sectionErrors(step,data[step]));
+      if (step === 'identification') continue;
+      if (record?.reviewedSteps?.[step] !== true)
+        errors.push(err(step,'Confirme a revisão da etapa: ' + labels[step] + '.'));
+      else if (step !== 'nonConformities' && !meaningful(data[step]))
+        errors.push(err(step,labels[step] + ': registre ao menos um dado ou explique em Observações por que não foi avaliado.'));
+      else if (step !== 'nonConformities') {
+        const values = data[step] || {};
+        const substantive = Object.entries(values).some(([name,value]) =>
+          name !== 'notes' && meaningful(value) &&
+          !['N/A','Não avaliado','Não informado'].includes(String(value).trim()));
+        if (!substantive && !String(values.notes || '').trim())
+          errors.push(err(step,labels[step] + ': descreva nas Observações por que a etapa não foi avaliada.','notes'));
       }
     }
+    const items = record?.nonConformities || [];
+    if (!Array.isArray(items))
+      errors.push(err('nonConformities','Lista de não conformidades inválida.'));
+    else for (const item of items) {
+      if (!item || typeof item !== 'object' ||
+          !String(item.description || '').trim())
+        errors.push(err('nonConformities','Toda não conformidade registrada precisa de descrição.'));
+      if (item?.suggestedDeadline && !validLocalDate(item.suggestedDeadline))
+        errors.push(err('nonConformities','Prazo sugerido de não conformidade inválido.','suggestedDeadline'));
+    }
     if (!String(data.review?.conclusion || '').trim())
-      errors.push({ step: 'review', message: 'Informe uma conclusão geral antes de finalizar.' });
+      errors.push(err('review','Informe uma conclusão geral antes de finalizar.','conclusion'));
     return { valid: errors.length === 0, errors, firstStep: errors[0]?.step || null };
   }
-  return Object.freeze({ requiredSteps, labels, review, meaningful });
+  return Object.freeze({
+    requiredSteps,labels,review,meaningful,sectionErrors,validLocalDate
+  });
 })();
 globalThis.AUDIT_VALIDATION = AUDIT_VALIDATION;
