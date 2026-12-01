@@ -172,7 +172,7 @@ const AUDIT_VALIDATION = (() => {
     if (record?.correctionOfAuditId) {
       const reason = String(record.correctionReason || '').trim();
       if (record.correctionOfAuditId === record.auditId ||
-          !/^AUDIT-[A-Za-z0-9._-]+$/.test(String(record.correctionOfAuditId)) ||
+          !/^[A-Za-z0-9._:-]{1,160}$/.test(String(record.correctionOfAuditId)) ||
           reason.length < 12 || reason.length > 500)
         errors.push(err('review',
           'Retificação: confirme o ID da auditoria anterior e justifique a correção com 12 a 500 caracteres.',
