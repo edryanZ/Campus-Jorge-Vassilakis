@@ -9,3 +9,7 @@ A validação da conclusão exige identificação do auditor, data válida, conc
 O proprietário mantém seus IDs e evidências; colaboração autorizada deve usar a RPC específica, com revisão e conflitos preservados. Não sobrescrever automaticamente uma cópia com `LOCAL_ONLY`, `PENDING`, `ERROR` ou `CONFLICT` por uma versão remota.
 
 Antes de alterar a gravação, executar testes de fechamento, foto pendente, conclusão, reconexão, sincronização com falha e alternância de conta.
+
+
+## Concorrência local
+Não deixar uma aba desatualizada substituir respostas da outra aba. Antes de salvar ou concluir, comparar a mutação persistida e a esperada. Em divergência, preservar os snapshots das duas edições em uma única transação, não enviar para o Supabase automaticamente e bloquear o editor antigo. O auditor pode conferir as duas cópias no histórico e reconhecer expressamente que quer manter a versão principal. Isso **não** equivale a mesclar automaticamente dados: campos adicionais devem ser transcritos com revisão humana. A operação nunca deve apagar registros de conflito.
