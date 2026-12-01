@@ -1601,7 +1601,8 @@ const AUDIT_APP = (() => {
       if (access?.canAudit) {
         exportBackupButton.hidden = false;
         restoreBackupButton.hidden = false;
-        authStatus.className = 'auth-status is-success';
+        authStatus.className = message?.includes('gravação local falhou')
+          ? 'auth-status is-error' : 'auth-status is-success';
         authStatus.textContent = message || `Conta autorizada (${access.admin ? 'Administrador' : 'Auditor'})${access.offline ? ' · autorização offline temporária' : ''}.`;
         syncNowButton.hidden = Boolean(access.offline);
         adminPanel.hidden = !access.admin || access.offline;
@@ -1780,6 +1781,8 @@ const AUDIT_APP = (() => {
     participationList.replaceChildren();
     adminStatus.textContent = '';
     participationStatus.textContent = '';
+    authStatus.className = 'auth-status';
+    authStatus.textContent = 'Sessão alterada · dados privados ocultados.';
     if (authModal.hidden) document.body.classList.remove('audit-open');
   }
 
