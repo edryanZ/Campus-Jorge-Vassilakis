@@ -313,6 +313,17 @@ const AUDIT_APP = (() => {
 
   async function showActiveDraft(record, owner, access) {
     if (!record || AUDIT_SYNC_CORE.isRecoveryAudit(record)) return;
+    if (record.localConcurrentConflict || record.restoreReviewRequired) {
+      // Não permitir editar outra vez apenas por abrir pelo mapa:
+      // o conflito deve permanecer íntegro e bloqueado até revisão.
+      audit = null;
+      editorUserId = null;
+      environment = AUDIT_DATA.getEnvironment(record.environmentId) || environment;
+      openModal();
+      renderLocalAuditDetails(record, environment?.mapId);
+      saveState.textContent = '⚠ Auditoria em conflito. Consulte o histórico e as duas versões antes de continuar. Nenhum envio automático foi iniciado.';
+      return;
+    }
     persistedMutations.set(record.auditId, record.mutationId ?? null);
     localConflictAlertedFor = null;
     localEditingBlockedId = null;
