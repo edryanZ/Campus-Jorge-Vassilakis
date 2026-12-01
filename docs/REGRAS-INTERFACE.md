@@ -9,3 +9,7 @@ Mensagens devem distinguir: salvo localmente, sincronizado no servidor, evidênc
 Fechar/trocar de tela deve tentar gravar alterações pendentes e fotos; avisar sobre dados não salvos. Não reexibir listas administrativas depois de logout ou troca de identidade. Respeitar `prefers-reduced-motion`.
 
 Não acumular novas regras CSS apenas para cobrir antigas: verificar as media queries existentes e testar desktop e telas estreitas.
+
+
+## Sessões privadas — prioridade 4
+Ao trocar conta, sair ou identificar permissão revogada, ocultar imediatamente o formulário, histórico, Central de Auditorias, ocupação de ambientes e listas administrativas, mesmo com salvamento pendente ou falho. Nunca manter dados privados no DOM esperando o IndexedDB ou a rede. Preservar o máximo possível do formulário antes de limpar a tela, sinalizar se houve falha de persistência e não mostrar uma cópia temporária para a próxima conta. Ao retornar à sessão original, retentar a gravação sem sobrescrever versão mais recente. Respostas de chamadas antigas precisam ser ignoradas após mudança de geração/identidade.
