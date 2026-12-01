@@ -1009,40 +1009,92 @@ const AUDIT_APP = (() => {
       event.target.value = '';
       return;
     }
-    const file = event.target.files[0];
+    const file = event.target.files?.[0];
     if (!file) return;
-    const evidenceId = uid('EVIDENCE');
     const targetAuditId = audit?.auditId;
-    if (!targetAuditId) return;
-    if (file.size > 10 * 1024 * 1024) {
-      alert('A evidência excede o limite de 10 MB. Reduza a imagem antes de anexar.');
+    if (!targetAuditId || audit.status === AUDIT_DATA.STATUS.COMPLETED ||
+        localEditingBlockedId === targetAuditId) {
+      window.alert('A auditoria está concluída ou aguardando revisão de conflito. Nenhuma fotografia foi alterada.');
       event.target.value = '';
       return;
     }
+    if (!file.size || file.size > 10 * 1024 * 1024) {
+      window.alert('A fotografia precisa ter dados e, no máximo, 10 MB. Nenhum arquivo foi anexado.');
+      event.target.value = '';
+      return;
+    }
+    const evidenceId = uid('EVIDENCE');
     evidenceWriteActive = true;
     let releaseEvidenceSave;
     evidenceSaveFinished = new Promise(resolve => { releaseEvidenceSave = resolve; });
     try {
-      await AUDIT_STORAGE.saveEvidence({
-        evidenceId, auditId: targetAuditId, nonConformityId: null,
-        description: file.name, mimeType: file.type, size: file.size,
-        createdAt: now(), blob: file, syncState: AUDIT_REMOTE.configured ? 'PENDING' : 'LOCAL_ONLY', syncError: null
-      });
-      if (!audit || audit.auditId !== targetAuditId) {
-        throw new Error('O ambiente ativo mudou durante o salvamento da fotografia; o arquivo ficou preservado no dispositivo sem vínculo automático.');
+      // Capturar os campos antes de incluir a fotografia: o mesmo snapshot
+      // deve conter respostas, ID da foto e seus bytes.
+      if (content.querySelector('#auditForm')) captureForm();
+      clearTimeout(saveTimer);
+      // Uma mutação anterior na mesma aba deve terminar primeiro; jamais
+      // ignorar falha anterior para afirmar que a fotografia foi salva.
+      await localSaveQueue;
+      if (!audit || audit.auditId !== targetAuditId ||
+          localEditingBlockedId === targetAuditId ||
+          audit.status === AUDIT_DATA.STATUS.COMPLETED) {
+        throw new Error('O ambiente ou a versão da auditoria mudou durante a fotografia. Nenhuma confirmação foi emitida.');
       }
+      audit.evidenceIds ||= [];
+      if (audit.evidenceIds.includes(evidenceId)) throw Error('ID de evidência duplicado.');
       audit.evidenceIds.push(evidenceId);
       audit.reviewedSteps ||= {};
       audit.reviewedSteps.nonConformities = false;
       markDirty();
-      const saved = await scheduleSave(true);
-      if (saved?.error) throw saved.error;
-      saveState.textContent = saved?.superseded
-        ? 'Fotografia armazenada · confirmação do vínculo ainda pendente'
-        : '✓ Evidência salva neste dispositivo';
+      audit.updatedAt = now();
+      audit.currentStep = stepIndex;
+      const snapshot = structuredClone(audit);
+      const generation = editGeneration;
+      const evidence = {
+        evidenceId, auditId: targetAuditId, nonConformityId: null,
+        description: file.name, mimeType: file.type, size: file.size,
+        createdAt: now(), blob: file,
+        syncState: AUDIT_REMOTE.configured ? 'PENDING' : 'LOCAL_ONLY', syncError: null
+      };
+      // Índice, respostas e bytes são persistidos em UMA transação IndexedDB.
+      const operation = localSaveQueue.catch(() => {}).then(async () => {
+        const saved = await AUDIT_STORAGE.saveEvidenceWithAudit(snapshot, evidence, {
+          expectedMutationId: persistedMutations.get(targetAuditId) ?? null
+        });
+        persistedMutations.set(targetAuditId, saved.mutationId ?? null);
+        return saved;
+      });
+      localSaveQueue = operation;
+      await operation;
+      window.dispatchEvent(new Event('audit:local-updated'));
+      if (!audit || audit.auditId !== targetAuditId) return;
+      if (editGeneration !== generation) {
+        // Edição durante a gravação: continuar salvando a versão mais nova.
+        scheduleSave();
+        saveState.textContent = '✓ Fotografia e vínculo salvos · aguardando outros campos';
+      } else {
+        isDirty = false;
+        saveState.textContent = '✓ Fotografia e vínculo confirmados no dispositivo';
+      }
+      if (AUDIT_REMOTE.configured && navigator.onLine) {
+        AUDIT_REMOTE.scheduleSync(snapshot).catch(error =>
+          console.warn('[AuditRemote] Sincronização de fotografia pendente:', error));
+      }
     } catch (error) {
+      if (error?.code === 'LOCAL_CONCURRENT_EDIT' &&
+          audit?.auditId === targetAuditId) {
+        try { await protectConcurrentEditor(error, audit); }
+        catch (preserveError) {
+          error = Object.assign(new Error(
+            'A revisão da fotografia não foi confirmada. Mantenha a tela aberta e não limpe os dados do navegador.'
+          ), { cause: preserveError });
+        }
+      }
       showLocalSaveError(error);
-      window.alert('A fotografia não foi completamente salva. Não feche a auditoria até tentar novamente.');
+      window.alert('A fotografia não foi confirmada junto da auditoria. ' +
+        (error?.code === 'LOCAL_CONCURRENT_EDIT'
+          ? 'A fotografia ficou preservada em conflito. Confira o histórico antes de continuar.'
+          : 'Não feche o navegador até verificar a cópia local e tentar novamente.'));
     } finally {
       evidenceWriteActive = false;
       releaseEvidenceSave();
