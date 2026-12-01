@@ -1024,6 +1024,8 @@ const AUDIT_APP = (() => {
       return;
     }
     const evidenceId = uid('EVIDENCE');
+    let linkedInEditor = false;
+    let committed = false;
     evidenceWriteActive = true;
     let releaseEvidenceSave;
     evidenceSaveFinished = new Promise(resolve => { releaseEvidenceSave = resolve; });
@@ -1043,6 +1045,7 @@ const AUDIT_APP = (() => {
       audit.evidenceIds ||= [];
       if (audit.evidenceIds.includes(evidenceId)) throw Error('ID de evidência duplicado.');
       audit.evidenceIds.push(evidenceId);
+      linkedInEditor = true;
       audit.reviewedSteps ||= {};
       audit.reviewedSteps.nonConformities = false;
       markDirty();
@@ -1066,6 +1069,7 @@ const AUDIT_APP = (() => {
       });
       localSaveQueue = operation;
       await operation;
+      committed = true;
       window.dispatchEvent(new Event('audit:local-updated'));
       if (!audit || audit.auditId !== targetAuditId) return;
       if (editGeneration !== generation) {
@@ -1081,6 +1085,14 @@ const AUDIT_APP = (() => {
           console.warn('[AuditRemote] Sincronização de fotografia pendente:', error));
       }
     } catch (error) {
+      if (linkedInEditor && !committed && error?.code !== 'LOCAL_CONCURRENT_EDIT' &&
+          audit?.auditId === targetAuditId) {
+        // Se o IndexedDB abortou, NENHUM blob foi gravado. Remover apenas
+        // o ID provisório para não criar uma referência fantasma no autosave.
+        audit.evidenceIds = (audit.evidenceIds || []).filter(id => id !== evidenceId);
+        markDirty();
+        clearTimeout(saveTimer);
+      }
       if (error?.code === 'LOCAL_CONCURRENT_EDIT' &&
           audit?.auditId === targetAuditId) {
         try { await protectConcurrentEditor(error, audit); }
