@@ -239,3 +239,7 @@ A importação só adiciona auditorias ainda ausentes no IndexedDB. Não sobresc
 O arquivo é confidencial e **não criptografado**. Guarde uma cópia fora do navegador, não encaminhe publicamente e não limpe o armazenamento do dispositivo original antes de conferir os dados. O teste automatizado inclui ZIP com foto, CRC adulterado, duplicidades, conta diferente e evidência ausente; **restauração no Android real e testes de login autenticado ainda são necessários**.
 
 A homologação parcial da restauração e suas limitações estão documentadas em [Etapa 5 — homologação v16.5.6](docs/etapa-5-homologacao-v16-5-6-20261124.md). Os testes em V8 não substituem `node --test` nem testes reais no celular.
+
+## Proteção preventiva dos dados — prioridade 1 (branch de testes)
+
+O procedimento seguro de backup remoto e externo (PostgreSQL + arquivos reais do Supabase Storage, criptografado, sem senhas no Git) está documentado em [Prioridade 1 — kit de backup](docs/seguranca/prioridade-1-kit-backup-20261201.md). O programa em `scripts/backup_seguro_cjv.py` exige conta PostgreSQL autorizada, chave pública age e objetos do Storage previamente baixados. Seus testes ficam em `tests/test_backup_seguro_cjv.py`. **O backup real e o teste de restauração isolada ainda precisam ser realizados pelo operador.**
