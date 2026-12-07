@@ -228,3 +228,13 @@ Relatório complementar: `docs/revisao-sincronizacao-v16-2-2026-10-28.md`.
 - `audit-remote.js` faz revisão de `COMPLETED` antes das RPCs próprias/compartilhadas; **não** substitui a validação que ainda deve ser homologada no PostgreSQL.
 - `sw.js` incrementado para v16.5.11. Novo arquivo de teste: `tests/validacao-e-retificacao-v16-5-11.test.cjs` (24/24 simulações aprovadas). Testes anteriores de varredura e integridade: 9/9 cada após atualizar fixture do ZIP transacional. Node CLI/browser/Android e backend de produção não testados.
 - `main` e dados reais do Supabase não foram modificados; não foram executadas GitHub Actions.
+
+
+## 07/12/2026 — Escopo congelado para conclusão do TCC em 16/12 (v16.5.12, branch isolada)
+
+- Atendimento ao pedido de retirar **patrimônio** da entrega do TCC: removidos indicador, botão de sala, modal, script ativo, CSS específico e pré-cache PWA. Mantido `patrimonio.js` no Git e preservado o IndexedDB legado, sem destruir informações já registradas.
+- Restaram quatro indicadores de cabeçalho: energia/iluminação, água, papel e auditorias. Contagem de equipamentos ambientais segue normalmente.
+- Criado o planejamento operacional `docs/PLANO-ENTREGA-TCC-16-DEZ-2026.md`, com preparação do sistema até 09/12, coleta real 10–15/12, entrega e conferência 16/12; escrita até janeiro e defesa prevista em maio.
+- Auditada sem alterações uma inconsistência importante do cadastro: existem 46 registros de ambientes, sete no agrupamento 23–26 previamente solicitado para remoção, e Bloco K pendente. Essa lista deve ser conciliada antes de coletar; não houve exclusão automática de IDs.
+- Versionado cache `campus-auditoria-v16-5-12-escopo-ambiental`; adicionados cinco testes para evitar retorno acidental do módulo de tombos.
+- **Sem alterações na main, banco Supabase, auditorias reais ou GitHub Actions.**
