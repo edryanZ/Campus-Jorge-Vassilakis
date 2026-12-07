@@ -35,28 +35,37 @@
     </div>
   </header>
 
-  <section class="campus-overview" aria-label="Indicadores de sustentabilidade e gestão">
+  <section class="campus-overview" aria-label="Indicadores e temas de sustentabilidade">
     <div class="overview-lead">
-      <strong>Gestão ambiental do campus</strong>
-      <span>Indicadores e registros de apoio à auditoria e à sustentabilidade</span>
+      <strong>Indicadores ambientais do protótipo</strong>
+      <span>Um sistema preparado para vários temas, com aplicação principal na iluminação do campus.</span>
     </div>
-    <div class="overview-grid">
-      <article class="overview-stat">
-        <span class="overview-icon" aria-hidden="true">⚡</span>
-        <div><strong>Energia</strong><span id="energyOverview">Consumo a mensurar</span></div>
-      </article>
-      <article class="overview-stat">
-        <span class="overview-icon" aria-hidden="true">💧</span>
-        <div><strong>Água</strong><span id="waterOverview">Consumo a mensurar</span></div>
-      </article>
-      <article class="overview-stat">
-        <span class="overview-icon" aria-hidden="true">▤</span>
-        <div><strong>Papel</strong><span>Índice a levantar</span></div>
-      </article>
-      <button id="overviewAuditsBtn" class="overview-stat overview-action" type="button" aria-label="Abrir Central de Auditorias">
-        <span class="overview-icon" aria-hidden="true">✓</span>
-        <span><strong>Auditorias</strong><span id="auditOverview">Consultar registros</span></span>
-      </button>
+    <div class="indicator-topic-nav" role="tablist" aria-label="Temas ambientais">
+      <button id="indicatorTabLighting" class="indicator-topic is-active" type="button" role="tab" aria-selected="true" aria-controls="indicatorPanel" data-indicator-topic="lighting">💡 Iluminação <small>Em foco</small></button>
+      <button id="indicatorTabWaste" class="indicator-topic" type="button" role="tab" aria-selected="false" aria-controls="indicatorPanel" data-indicator-topic="waste">♻ Resíduos <small>Em preparação</small></button>
+      <button id="indicatorTabWater" class="indicator-topic" type="button" role="tab" aria-selected="false" aria-controls="indicatorPanel" data-indicator-topic="water">💧 Água <small>Expansão futura</small></button>
+      <button id="indicatorTabClimate" class="indicator-topic" type="button" role="tab" aria-selected="false" aria-controls="indicatorPanel" data-indicator-topic="climate">❄ Climatização <small>Expansão futura</small></button>
+    </div>
+    <div class="indicator-detail" id="indicatorPanel" role="tabpanel" aria-labelledby="indicatorTabLighting" tabindex="0">
+      <div class="indicator-detail-head">
+        <div>
+          <strong id="indicatorTitle">Iluminação dos ambientes</strong>
+          <p id="indicatorDescription">Contagem de lâmpadas, adoção de LED e manutenção nos ambientes avaliados.</p>
+        </div>
+        <button id="overviewAuditsBtn" class="indicator-audits" type="button">Consultar auditorias <span id="auditOverview">Consultar registros</span></button>
+      </div>
+      <div class="indicator-metrics" id="lightingMetrics" aria-live="polite">
+        <div><span>LED e fluorescentes</span><strong id="energyOverview">Sem registros locais</strong></div>
+        <div><span>Participação de LED</span><strong id="indicatorLedShare">Não calculada</strong></div>
+        <div><span>Lâmpadas funcionando</span><strong id="indicatorWorkingShare">Não calculado</strong></div>
+        <div><span>Ambientes com contagem</span><strong id="indicatorCoverage">Nenhum neste dispositivo</strong></div>
+      </div>
+      <p id="indicatorNotice" class="indicator-notice">Esta visualização usa apenas registros locais da conta autorizada. Não representa, por si só, um indicador consolidado de todo o campus.</p>
+      <details id="lightingRationale" class="indicator-rationale">
+        <summary>Por que a iluminação foi escolhida?</summary>
+        <p>A contagem de lâmpadas pode ser realizada por ambiente, com resultados verificáveis e comparáveis. Ela permite observar a presença de LED e fluorescentes e registrar falhas de funcionamento, oferecendo dados para o planejamento de melhorias sem exigir o inventário completo de cada sala.</p>
+        <p>A adoção de LED é apenas um indicador de composição tecnológica, não uma nota automática de eficiência energética. Para estimar consumo são necessárias potência e horas de utilização; para comparar a eficiência de produtos é relevante a eficácia luminosa (lm/W). <a href="https://www.gov.br/inmetro/pt-br/acesso-a-informacao/perguntas-frequentes/avaliacao-da-conformidade/lampadas-e-luminarias-led-portaria-inmetro-no-231-2026-consumidores/para-pagar-uma-conta-de-energia-mais-barata-devo-comprar-lampadas-e-luminarias-de-luz-201cfria201d" target="_blank" rel="noopener noreferrer">Orientação do Inmetro</a>.</p>
+      </details>
     </div>
   </section>
 
@@ -279,6 +288,10 @@
       </div>
       <p class="details-description"></p>
       <dl class="details-list"></dl>
+      <section id="roomLightingSummary" class="room-lighting-summary" aria-label="Indicadores de iluminação do ambiente" hidden>
+        <h3>Iluminação deste ambiente</h3>
+        <p id="roomLightingText">Sem dados disponíveis para consulta.</p>
+      </section>
       <div class="details-actions">
         <button class="primary-action route-action" type="button">Mostrar rota desde a entrada</button>
         <button class="secondary-action focus-action" type="button">Centralizar no mapa</button>
