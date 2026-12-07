@@ -999,17 +999,28 @@ const AUDIT_APP = (() => {
     toggleConditionalFields();
   }
 
+  const measuredFields = new Set(['temperature', 'noiseDb', 'lux', 'installedPower', 'estimatedConsumption']);
+  const measurementLimits = Object.freeze({
+    temperature: ' min="-50" max="70"',
+    noiseDb: ' min="0" max="200"',
+    lux: ' min="0" max="200000"'
+  });
+
   function field(name, label, type = 'text', options = '') {
-    if (type === 'select') return `<label><span>${label}</span><select name="${name}"><option value="">Selecione</option>${options}</select></label>`;
-    if (type === 'textarea') return `<label class="full"><span>${label}</span><textarea name="${name}" rows="3"></textarea></label>`;
-    const measuredValues = ['temperature', 'noiseDb', 'lux', 'installedPower', 'estimatedConsumption'];
-    const bounds = { temperature: ' min="-50" max="70"', noiseDb: ' min="0" max="200"',
-      lux: ' min="0" max="200000"' };
-    const numeric = type === 'number'
-      ? (measuredValues.includes(name)
-          ? ` step="any"${bounds[name] || ' min="0"'} inputmode="decimal"`
-          : ' step="1" min="0" inputmode="numeric"')
-      : '';
+    if (type === 'select') {
+      return `<label><span>${label}</span><select name="${name}"><option value="">Selecione</option>${options}</select></label>`;
+    }
+    if (type === 'textarea') {
+      return `<label class="full"><span>${label}</span><textarea name="${name}" rows="3"></textarea></label>`;
+    }
+
+    let numeric = '';
+    if (type === 'number') {
+      numeric = measuredFields.has(name)
+        ? ` step="any"${measurementLimits[name] || ' min="0"'} inputmode="decimal"`
+        : ' step="1" min="0" inputmode="numeric"';
+    }
+
     return `<label><span>${label}</span><input name="${name}" type="${type}"${numeric} /></label>`;
   }
 
@@ -1500,13 +1511,25 @@ const AUDIT_APP = (() => {
       if (completeButton?.isConnected) completeButton.disabled = false;
     }
   }
-  function statusLabel(status) { return ({ DRAFT: 'Rascunho', IN_PROGRESS: 'Em andamento', COMPLETED: 'Concluída' })[status] || status; }
+  const auditStatusLabels = Object.freeze({
+    DRAFT: 'Rascunho',
+    IN_PROGRESS: 'Em andamento',
+    COMPLETED: 'Concluída'
+  });
+  const syncStateLabels = Object.freeze({
+    SYNCED: '✓ Sincronizado',
+    PENDING: 'Aguardando sincronização',
+    ERROR: 'Erro de sincronização',
+    CONFLICT: 'Conflito preservado',
+    LOCAL_ONLY: 'Somente neste dispositivo'
+  });
+
+  function statusLabel(status) {
+    return auditStatusLabels[status] || status;
+  }
 
   function syncLabel(state) {
-    return ({
-      SYNCED: '✓ Sincronizado', PENDING: 'Aguardando sincronização', ERROR: 'Erro de sincronização',
-      CONFLICT: 'Conflito preservado', LOCAL_ONLY: 'Somente neste dispositivo'
-    })[state] || 'Somente neste dispositivo';
+    return syncStateLabels[state] || 'Somente neste dispositivo';
   }
 
   function evidenceStatusMarkup(summary) {
