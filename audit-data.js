@@ -55,6 +55,14 @@ const AUDIT_DATA = (() => {
     { id: 'review', title: 'Revisão e conclusão' }
   ]);
 
+  const LIGHTING_SCOPE = 'lighting';
+  const LIGHTING_STEPS = Object.freeze(STEPS.filter(step =>
+    ['identification', 'lighting', 'review'].includes(step.id)));
+
+  function stepsFor(record) {
+    return record?.collectionScope === LIGHTING_SCOPE ? LIGHTING_STEPS : STEPS;
+  }
+
   function validate() {
     const errors = [];
     const ids = new Set();
@@ -73,7 +81,7 @@ const AUDIT_DATA = (() => {
 
   return Object.freeze({
     STATUS, INFORMATION_SOURCES, PRIORITIES, NON_CONFORMITY_CATEGORIES,
-    STEPS, environments: Object.freeze(environments), pendingBlocks,
+    STEPS, LIGHTING_SCOPE, LIGHTING_STEPS, stepsFor, environments: Object.freeze(environments), pendingBlocks,
     getEnvironmentByMapId: mapId => byMapId.get(mapId) || null,
     getEnvironment: environmentId => byId.get(environmentId) || null,
     validation

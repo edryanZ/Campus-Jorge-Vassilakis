@@ -35,3 +35,7 @@ A branch v16.5.11 reforça `audit-validation.js` (validação numérica e cruzad
 O CJV mantém um protótipo com categorias extensíveis, mas Iluminação é o recorte principal para a coleta de dezembro. Os temas aparecem em `campus-insights.js` como entradas independentes (`lighting`, `waste`, `water`, `climate`). Somente o primeiro possui prévia operacional local. A interface pública apresenta a justificativa e os módulos futuros sem gerar dados fictícios. Os formulários antigos ainda devem ser simplificados antes de permitir uma conclusão restrita à iluminação.
 
 Os dados são vinculados ao `environmentId`, que não pode ser renumerado durante a refatoração. O percentual LED é calculado sobre os totais dos **mesmos ambientes** com ambas as contagens válidas; a atualização geral por Supabase exigirá a mesma regra, sem expor rascunhos privados. Regras acadêmicas: `docs/INDICADORES-ILUMINACAO-E-MODULOS.md`.
+
+
+## v16.5.16 — coleta rápida de iluminação
+Novas coletas usam identificação, iluminação e revisão (`collectionScope: lighting`). Rascunhos antigos e retificações de auditorias completas mantêm as nove etapas e respostas; retificações de coletas de iluminação mantêm o escopo específico. Total contado e revisão obrigatórios; contagens desconhecidas ficam em branco com justificativa; fotografia e conclusão textual opcionais. Não exige climatização, equipamentos, água, resíduos ou infraestrutura. Sem alterações de mapa, IDs, RLS, tabelas, publicação automática ou mecanismo de sincronização. Homologação em navegador, Android e servidor pendente.

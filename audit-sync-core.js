@@ -28,6 +28,7 @@ const AUDIT_SYNC_CORE = (() => {
       .map(key => [key, source[key]]));
     return {
       schemaVersion: 2,
+      ...(audit.collectionScope === 'lighting' ? { collectionScope: 'lighting' } : {}),
       auditId: audit.auditId,
       environmentId: audit.environmentId,
       status: audit.status,

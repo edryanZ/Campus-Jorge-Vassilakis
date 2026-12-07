@@ -6,6 +6,9 @@ const AUDIT_VALIDATION = (() => {
     'lighting', 'airConditioning', 'equipment', 'waterWaste',
     'conditions', 'infrastructure', 'nonConformities'
   ]);
+  const lightingRequiredSteps = Object.freeze(['lighting']);
+  const isLighting = record => record?.collectionScope === 'lighting';
+  const requiredStepsFor = record => isLighting(record) ? lightingRequiredSteps : requiredSteps;
   const labels = Object.freeze({
     identification: 'Identificação', lighting: 'Iluminação',
     airConditioning: 'Climatização', equipment: 'Equipamentos',
@@ -157,7 +160,7 @@ const AUDIT_VALIDATION = (() => {
       errors.push(err('identification','Informe o(a) auditor(a) responsável.','inspector'));
     if (!validLocalDate(data.identification?.date))
       errors.push(err('identification','Informe uma data válida para a coleta.','date'));
-    for (const step of ['identification',...requiredSteps]) {
+    for (const step of ['identification', ...requiredStepsFor(record)]) {
       errors.push(...sectionErrors(step,data[step]));
       if (step === 'identification') continue;
       if (record?.reviewedSteps?.[step] !== true)
@@ -169,6 +172,20 @@ const AUDIT_VALIDATION = (() => {
         if (!hasSubstantiveObservation(values) && !String(values.notes || '').trim())
           errors.push(err(step,labels[step] + ': descreva nas Observações por que a etapa não foi avaliada.','notes'));
       }
+    }
+    if (isLighting(record)) {
+      const lighting = data.lighting || {};
+      const total = hasValue(lighting.total) ? countValue(lighting.total) : null;
+      if (total === null)
+        errors.push(err('lighting', 'Informe o total de lâmpadas efetivamente contado (zero apenas se conferido).', 'total'));
+      const missing = ['led', 'fluorescent', 'other', 'working', 'defective']
+        .filter(field => !hasValue(lighting[field]));
+      if (missing.length && !String(lighting.notes || '').trim())
+        errors.push(err('lighting', 'Explique em Observações quais contagens não puderam ser verificadas.', 'notes'));
+      const working = hasValue(lighting.working) ? countValue(lighting.working) : null;
+      const defective = hasValue(lighting.defective) ? countValue(lighting.defective) : null;
+      if (total !== null && working !== null && defective !== null && working + defective !== total)
+        errors.push(err('lighting', 'Funcionando e defeituosas devem somar o total; deixe em branco o que não foi possível verificar.', 'working'));
     }
     const items = record?.nonConformities || [];
     if (!Array.isArray(items))
@@ -189,12 +206,12 @@ const AUDIT_VALIDATION = (() => {
           'Retificação: confirme o ID da auditoria anterior e justifique a correção com 12 a 500 caracteres.',
           'correctionReason'));
     }
-    if (!String(data.review?.conclusion || '').trim())
+    if (!isLighting(record) && !String(data.review?.conclusion || '').trim())
       errors.push(err('review','Informe uma conclusão geral antes de finalizar.','conclusion'));
     return { valid: errors.length === 0, errors, firstStep: errors[0]?.step || null };
   }
   return Object.freeze({
-    requiredSteps,labels,review,meaningful,sectionErrors,validLocalDate
+    requiredSteps,requiredStepsFor,isLighting,labels,review,meaningful,sectionErrors,validLocalDate
   });
 })();
 globalThis.AUDIT_VALIDATION = AUDIT_VALIDATION;

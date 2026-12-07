@@ -51,3 +51,7 @@ A v16.5.15 apresenta abas de temas, justificativa pública da escolha e resumo p
 A prévia local inclui rascunhos e, portanto, **não é resultado científico final**. Para a entrega de 16/12, implementar: versão enxuta do formulário, consolidação de registros concluídos e autorizados no servidor, relatório de resultados, garantia de sincronização, amostra validada e cobertura documentada.
 
 Nenhum dado real foi preenchido nesta alteração. A `main` e o banco de produção não foram modificados.
+
+
+## v16.5.16 — coleta rápida de iluminação
+Novas coletas usam identificação, iluminação e revisão (`collectionScope: lighting`). Rascunhos antigos e retificações de auditorias completas mantêm as nove etapas e respostas; retificações de coletas de iluminação mantêm o escopo específico. Total contado e revisão obrigatórios; contagens desconhecidas ficam em branco com justificativa; fotografia e conclusão textual opcionais. Não exige climatização, equipamentos, água, resíduos ou infraestrutura. Sem alterações de mapa, IDs, RLS, tabelas, publicação automática ou mecanismo de sincronização. Homologação em navegador, Android e servidor pendente.

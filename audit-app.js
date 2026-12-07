@@ -40,6 +40,7 @@ const AUDIT_APP = (() => {
     const localTime = `${pad(clock.getHours())}:${pad(clock.getMinutes())}`;
     return {
       schemaVersion: 2,
+      ...(!correction || correction.collectionScope === AUDIT_DATA.LIGHTING_SCOPE ? { collectionScope: AUDIT_DATA.LIGHTING_SCOPE } : {}),
       auditId: uid('AUDIT'),
       environmentId: target.environmentId,
       status: AUDIT_DATA.STATUS.DRAFT,
@@ -191,7 +192,7 @@ const AUDIT_APP = (() => {
     audit = remote;
     editorUserId = expectedUser.id;
     isDirty = false;
-    stepIndex = Math.min(audit.currentStep || 0, AUDIT_DATA.STEPS.length - 1);
+    stepIndex = Math.min(audit.currentStep || 0, AUDIT_DATA.stepsFor(audit).length - 1);
     openModal();
     renderStep();
     saveState.textContent = 'Participação autorizada · dados compartilhados · edição online';
@@ -368,7 +369,7 @@ const AUDIT_APP = (() => {
     editorUserId = owner;
     isDirty = false;
     ++editGeneration;
-    stepIndex = Math.min(audit.currentStep || 0, AUDIT_DATA.STEPS.length - 1);
+    stepIndex = Math.min(audit.currentStep || 0, AUDIT_DATA.stepsFor(audit).length - 1);
     if (audit.status === AUDIT_DATA.STATUS.DRAFT || !audit.startedAt) {
       audit.status = AUDIT_DATA.STATUS.IN_PROGRESS;
       audit.startedAt ||= now();
@@ -380,7 +381,7 @@ const AUDIT_APP = (() => {
     // "Sincronizado" significa que o snapshot foi salvo, não que as nove
     // etapas contenham respostas. Esclarecer a retomada na própria tela.
     saveState.textContent = AUDIT_SYNC_CORE.hasCollectedAnswers(audit)
-      ? `✓ Rascunho aberto · etapa ${stepIndex + 1} de ${AUDIT_DATA.STEPS.length}`
+      ? `✓ Rascunho aberto · etapa ${stepIndex + 1} de ${AUDIT_DATA.stepsFor(audit).length}`
       : 'Rascunho aberto · ainda sem respostas preenchidas (somente data e hora).';
     if (AUDIT_REMOTE.configured && navigator.onLine && !access.offline &&
         ['LOCAL_ONLY', 'PENDING', 'ERROR'].includes(audit.syncState)) {
@@ -527,7 +528,8 @@ const AUDIT_APP = (() => {
           cards.push(`<article><strong>Este dispositivo · ${escapeHtml(statusLabel(item.status))}</strong>
             <span>${escapeHtml(new Date(item.updatedAt).toLocaleString('pt-BR'))}</span>
             <small class="sync-badge">${escapeHtml(syncLabel(item.syncState))}</small>
-            <small>Revisão das etapas: ${AUDIT_VALIDATION.requiredSteps.filter(step => item.reviewedSteps?.[step] === true).length} de ${AUDIT_VALIDATION.requiredSteps.length}.</small>
+            <small>${AUDIT_VALIDATION.isLighting(item) ? 'Escopo: iluminação' : 'Escopo: auditoria completa'}</small>
+            <small>Revisão das etapas: ${AUDIT_VALIDATION.requiredStepsFor(item).filter(step => item.reviewedSteps?.[step] === true).length} de ${AUDIT_VALIDATION.requiredStepsFor(item).length}.</small>
             ${evidenceStatusMarkup(evidenceByAudit.get(item.auditId))}
             ${missingPhotosByAudit.get(item.auditId)
               ? `<small>⚠ ${missingPhotosByAudit.get(item.auditId)} arquivo(s) de fotografias não disponíveis neste dispositivo.</small>`
@@ -623,7 +625,7 @@ const AUDIT_APP = (() => {
               if (!isCurrent() || (await AUDIT_REMOTE.sessionUser())?.id !== userNow.id)
                 throw Error('A sessão mudou. Nenhuma retificação foi iniciada.');
               await openAudit(mapId, { auditId: source.auditId, ownerId: userNow.id,
-                reason: cleanReason });
+                reason: cleanReason, collectionScope: source.collectionScope });
             } catch (error) {
               window.alert('Retificação não iniciada: ' + (error.message || error));
             } finally {
@@ -941,13 +943,13 @@ const AUDIT_APP = (() => {
 
   function renderStep() {
     if (audit?.auditId && localEditingBlockedId === audit.auditId) return;
-    const step = AUDIT_DATA.STEPS[stepIndex];
+    const step = AUDIT_DATA.stepsFor(audit)[stepIndex];
     title.textContent = step.title;
     environmentLabel.textContent = `${environment.blockName} · ${environment.roomNumber ? `Sala ${environment.roomNumber} — ` : ''}${environment.name}`;
-    const progress = Math.round(((stepIndex + 1) / AUDIT_DATA.STEPS.length) * 100);
-    const reviewedCount = AUDIT_VALIDATION.requiredSteps.filter(id =>
+    const progress = Math.round(((stepIndex + 1) / AUDIT_DATA.stepsFor(audit).length) * 100);
+    const reviewedCount = AUDIT_VALIDATION.requiredStepsFor(audit).filter(id =>
       audit.reviewedSteps?.[id] === true).length;
-    const sectionChecklist = AUDIT_VALIDATION.requiredSteps.includes(step.id)
+    const sectionChecklist = AUDIT_VALIDATION.requiredStepsFor(audit).includes(step.id)
       ? `<label class="audit-review-confirm full">
           <input data-review-confirm type="checkbox" ${audit.reviewedSteps?.[step.id] ? 'checked' : ''}>
           <span>Revisei esta etapa e registrei os dados disponíveis. Se não foi possível avaliar, explique em Observações.</span>
@@ -955,19 +957,19 @@ const AUDIT_APP = (() => {
       : '';
     content.innerHTML = `
       <div class="audit-progress"><div style="width:${progress}%"></div></div>
-      <p class="audit-step-count">Etapa ${stepIndex + 1} de ${AUDIT_DATA.STEPS.length} · ${progress}%</p>
+      <p class="audit-step-count">Etapa ${stepIndex + 1} de ${AUDIT_DATA.stepsFor(audit).length} · ${progress}%</p>
       ${stepIndex === 0 && !AUDIT_SYNC_CORE.hasCollectedAnswers(audit)
         ? '<p class="audit-note">Ainda não há respostas de coleta neste rascunho. A data e a hora podem ter sido preenchidas automaticamente. Se você já preencheu dados em outra ocasião, consulte o histórico antes de continuar.</p>'
         : ''}
-      <p class="audit-note">Situação: ${escapeHtml(statusLabel(audit.status))} · ${escapeHtml(syncLabel(audit.syncState))} · ${reviewedCount} de ${AUDIT_VALIDATION.requiredSteps.length} etapas revisadas. Salvar ou sincronizar não conclui a auditoria.</p>
+      <p class="audit-note">Situação: ${escapeHtml(statusLabel(audit.status))} · ${escapeHtml(syncLabel(audit.syncState))} · ${reviewedCount} de ${AUDIT_VALIDATION.requiredStepsFor(audit).length} etapas revisadas. Salvar ou sincronizar não conclui a auditoria.</p>
       ${audit.correctionOfAuditId
         ? `<p class="audit-note"><strong>Retificação vinculada:</strong> ${escapeHtml(audit.correctionOfAuditId)}. A auditoria original permanece preservada.</p>`
         : ''}
       <form id="auditForm" class="audit-form">${stepMarkup(step.id)}${sectionChecklist}</form>
       <nav class="audit-nav">
         <button type="button" class="audit-secondary" data-prev ${stepIndex === 0 ? 'disabled' : ''}>Voltar</button>
-        ${stepIndex === AUDIT_DATA.STEPS.length - 1
-          ? '<button type="button" class="audit-primary" data-complete>Concluir auditoria</button>'
+        ${stepIndex === AUDIT_DATA.stepsFor(audit).length - 1
+          ? `<button type="button" class="audit-primary" data-complete>${AUDIT_VALIDATION.isLighting(audit) ? 'Concluir coleta' : 'Concluir auditoria'}</button>`
           : '<button type="button" class="audit-primary" data-next>Avançar</button>'}
       </nav>`;
     hydrateForm();
@@ -1029,6 +1031,27 @@ const AUDIT_APP = (() => {
 
   function stepMarkup(id) {
     const info = audit.data.identification || {};
+    if (AUDIT_VALIDATION.isLighting(audit)) {
+      if (id === 'identification') return `<div class="audit-context"><strong>${escapeHtml(environment.environmentId)}</strong><span>${escapeHtml(environment.blockName)} · ${escapeHtml(environment.name)}</span></div>
+        <p class="audit-note">Coleta rápida de iluminação. Os demais temas não serão avaliados neste registro.</p>
+        ${field('date', 'Data da coleta', 'date')}${field('startTime', 'Hora de início', 'time')}${field('inspector', 'Auditor(a) responsável *')}`;
+      if (id === 'lighting') return `<p class="audit-note">Conte as lâmpadas instaladas. Use zero somente quando conferido. Deixe o que não souber em branco e explique em Observações.</p>
+        ${field('total', 'Total de lâmpadas *', 'number')}${field('led', 'LED', 'number')}${field('fluorescent', 'Fluorescentes', 'number')}${field('other', 'Outras', 'number')}${field('working', 'Funcionando', 'number')}${field('defective', 'Defeituosas', 'number')}${field('naturalLight', 'Iluminação natural (opcional)', 'select', conditionOptions)}${field('notes', 'Observações', 'textarea')}`;
+      if (id === 'review') {
+        const lighting = audit.data.lighting || {};
+        const display = value => escapeHtml(value === '' || value == null ? 'Não informado' : value);
+        return `<div class="audit-review"><h3>Conferir coleta de iluminação</h3>
+          <p><strong>Ambiente:</strong> ${escapeHtml(environment.environmentId)}</p><p><strong>Auditor(a):</strong> ${display(info.inspector)}</p>
+          <p><strong>Total:</strong> ${display(lighting.total)} · <strong>LED:</strong> ${display(lighting.led)} · <strong>Fluorescentes:</strong> ${display(lighting.fluorescent)} · <strong>Outras:</strong> ${display(lighting.other)}</p>
+          <p><strong>Funcionando:</strong> ${display(lighting.working)} · <strong>Defeituosas:</strong> ${display(lighting.defective)}</p>
+          <p><strong>Iluminação natural:</strong> ${display(lighting.naturalLight)}</p><p><strong>Observações:</strong> ${display(lighting.notes)}</p>
+          <p><strong>Evidências:</strong> ${audit.evidenceIds.length}</p>
+          ${audit.correctionOfAuditId ? `<p><strong>Retificação:</strong> ${escapeHtml(audit.correctionOfAuditId)} · ${escapeHtml(audit.correctionReason || '')}</p>` : ''}
+          <p>Somente iluminação foi avaliada. A conclusão não publica automaticamente nem confirma o envio ao servidor.</p></div>
+          <label class="full"><span>Fotografia (opcional)</span><input data-evidence type="file" accept="image/jpeg,image/png,image/webp,image/heic" capture="environment" /></label>
+          <p class="audit-note">A foto é salva primeiro neste dispositivo.</p>${field('conclusion', 'Conclusão ou observação final (opcional)', 'textarea')}`;
+      }
+    }
     const sections = {
       identification: `<div class="audit-context"><strong>${escapeHtml(environment.environmentId)}</strong><span>${escapeHtml(environment.blockName)} · ${escapeHtml(environment.name)}</span></div>
         ${field('date', 'Data da auditoria', 'date')}${field('startTime', 'Hora de início', 'time')}${field('inspector', 'Auditor(a) responsável *')}${field('responsible', 'Responsável/acompanhante')}${field('sector', 'Setor')}${field('capacity', 'Capacidade do ambiente', 'number')}${field('notes', 'Observações de identificação', 'textarea')}`,
@@ -1069,7 +1092,7 @@ const AUDIT_APP = (() => {
         '. Corrija antes de sair desta etapa.';
       return false;
     }
-    const stepId = AUDIT_DATA.STEPS[stepIndex].id;
+    const stepId = AUDIT_DATA.stepsFor(audit)[stepIndex].id;
     const previous = audit.data[stepId] || {};
     const values = Object.fromEntries(new FormData(form).entries());
     const next = { ...previous, ...values };
@@ -1096,7 +1119,7 @@ const AUDIT_APP = (() => {
   }
 
   function hydrateForm() {
-    const values = audit.data[AUDIT_DATA.STEPS[stepIndex].id] || {};
+    const values = audit.data[AUDIT_DATA.stepsFor(audit)[stepIndex].id] || {};
     Object.entries(values).forEach(([name, value]) => {
       const element = content.querySelector(`[name="${CSS.escape(name)}"]`);
       if (element) element.value = value;
@@ -1119,7 +1142,7 @@ const AUDIT_APP = (() => {
     // O rascunho continua salvo com erros para não perder o trabalho.
     // Ao avançar, pedir correção de valores impossíveis ou incoerentes.
     if (delta > 0) {
-      const step = AUDIT_DATA.STEPS[stepIndex].id;
+      const step = AUDIT_DATA.stepsFor(audit)[stepIndex].id;
       const issues = AUDIT_VALIDATION.sectionErrors(step, audit.data?.[step]);
       if (issues.length) {
         saveState.textContent = '⚠ Confira os valores: ' + issues[0].message;
@@ -1131,7 +1154,7 @@ const AUDIT_APP = (() => {
         return;
       }
     }
-    const nextStep = Math.max(0, Math.min(AUDIT_DATA.STEPS.length - 1, stepIndex + delta));
+    const nextStep = Math.max(0, Math.min(AUDIT_DATA.stepsFor(audit).length - 1, stepIndex + delta));
     if (nextStep === stepIndex) return;
     stepIndex = nextStep;
     audit.currentStep = nextStep;
@@ -1232,7 +1255,7 @@ const AUDIT_APP = (() => {
       audit.evidenceIds.push(evidenceId);
       linkedInEditor = true;
       audit.reviewedSteps ||= {};
-      audit.reviewedSteps.nonConformities = false;
+      if (!AUDIT_VALIDATION.isLighting(audit)) audit.reviewedSteps.nonConformities = false;
       markDirty();
       audit.updatedAt = now();
       audit.currentStep = stepIndex;
@@ -1440,8 +1463,11 @@ const AUDIT_APP = (() => {
         displayed.map(item => '• ' + item.message).join('\n') +
         (validation.errors.length > displayed.length
           ? `\n... e mais ${validation.errors.length - displayed.length} pendência(s).\nRevise todas as etapas.` : ''));
-      const missingIndex = AUDIT_DATA.STEPS.findIndex(step => step.id === validation.firstStep);
-      if (missingIndex >= 0) stepIndex = missingIndex;
+      const missingIndex = AUDIT_DATA.stepsFor(audit).findIndex(step => step.id === validation.firstStep);
+      if (missingIndex >= 0) {
+        stepIndex = missingIndex;
+        audit.currentStep = missingIndex;
+      }
       scheduleSave(true);
       renderStep();
       return;

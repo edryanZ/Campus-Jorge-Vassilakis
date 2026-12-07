@@ -273,3 +273,7 @@ Relatório complementar: `docs/revisao-sincronizacao-v16-2-2026-10-28.md`.
 - Criado `docs/INDICADORES-ILUMINACAO-E-MODULOS.md`, definindo fórmula, cobertura e limites científicos dos indicadores.
 - Adicionados sete testes temáticos, com sete cenários aprovados em simulação V8; 11 testes de regressão de ajuda/escopo também passaram. Testes completos Node, Android e integração remota ainda pendentes.
 - Formulário enxuto, dados consolidados do Supabase e módulo de resíduos por pontos **não foram implementados nesta etapa**. Sem alterações na `main`, no banco de produção ou GitHub Actions.
+
+
+## v16.5.16 — coleta rápida de iluminação
+Novas coletas usam identificação, iluminação e revisão (`collectionScope: lighting`). Rascunhos antigos e retificações de auditorias completas mantêm as nove etapas e respostas; retificações de coletas de iluminação mantêm o escopo específico. Total contado e revisão obrigatórios; contagens desconhecidas ficam em branco com justificativa; fotografia e conclusão textual opcionais. Não exige climatização, equipamentos, água, resíduos ou infraestrutura. Sem alterações de mapa, IDs, RLS, tabelas, publicação automática ou mecanismo de sincronização. Homologação em navegador, Android e servidor pendente.
