@@ -78,38 +78,38 @@ const AUDIT_SYNC_CORE = (() => {
     return `CONFLICT-${reason}-${source}-${localRevision}-${remoteRevision}-${mutation}`;
   }
 
-  // Data e hora são preenchidas automaticamente ao criar um rascunho:
-  // sozinhas não demonstram que a coleta começou.
+  // Zero e false são respostas válidas; somente valores ausentes ficam de fora.
+  function hasAnswer(value) {
+    if (value === undefined || value === null || value === '') return false;
+    if (typeof value === 'string') return value.trim().length > 0;
+    if (Array.isArray(value)) return value.length > 0;
+    if (typeof value === 'object') return Object.keys(value).length > 0;
+    return true;
+  }
+
+  function isAutomaticIdentificationField(section, field) {
+    return section === 'identification' && (field === 'date' || field === 'startTime');
+  }
+
   function hasCollectedAnswers(record = {}) {
     if ((record.nonConformities || []).length || (record.evidenceIds || []).length) return true;
     if (Object.values(record.reviewedSteps || {}).some(value => value === true)) return true;
-    return Object.entries(record.data || {}).some(([section, values]) =>
-      values && typeof values === 'object' && Object.entries(values).some(([field, value]) => {
-        if (section === 'identification' && (field === 'date' || field === 'startTime')) return false;
-        if (value == null || value === '') return false;
-        if (typeof value === 'string') return value.trim().length > 0;
-        if (Array.isArray(value)) return value.length > 0;
-        if (typeof value === 'object') return Object.keys(value).length > 0;
-        return true;
-      }));
+
+    return Object.entries(record.data || {}).some(([section, fields]) =>
+      fields && typeof fields === 'object' &&
+      Object.entries(fields).some(([field, value]) =>
+        !isAutomaticIdentificationField(section, field) && hasAnswer(value)
+      )
+    );
   }
 
-  // Comparação conservadora: a existência de ALGUMA resposta no servidor não
-  // garante que ele recebeu TODAS as respostas, revisões ou evidências locais.
-  // Divergências devem ser analisadas, nunca apagadas automaticamente.
+  // Se a resposta local não existir no servidor, preservar as duas versões.
   function hasMissingCollectedAnswers(local = {}, remote = {}) {
-    const collected = value => {
-      if (value === undefined || value === null || value === '') return false;
-      if (typeof value === 'string') return value.trim().length > 0;
-      if (Array.isArray(value)) return value.length > 0;
-      if (typeof value === 'object') return Object.keys(value).length > 0;
-      return true; // Zero e false também podem ser respostas válidas.
-    };
     for (const [section, fields] of Object.entries(local.data || {})) {
       if (!fields || typeof fields !== 'object') continue;
       for (const [field, value] of Object.entries(fields)) {
-        if (section === 'identification' && (field === 'date' || field === 'startTime')) continue;
-        if (collected(value) && !collected(remote.data?.[section]?.[field])) return true;
+        if (isAutomaticIdentificationField(section, field)) continue;
+        if (hasAnswer(value) && !hasAnswer(remote.data?.[section]?.[field])) return true;
       }
     }
     if (Object.entries(local.reviewedSteps || {}).some(([step, reviewed]) =>
