@@ -50,7 +50,7 @@ test('sem autorização, indicador privado não acessa banco local', async () =>
   const env = environment();
   vm.runInNewContext(read('campus-insights.js'), env);
   await env.CAMPUS_INSIGHTS.refresh();
-  assert.equal(env.document.getElementById('energyOverview').textContent, 'Consumo a mensurar');
+  assert.equal(env.document.getElementById('energyOverview').textContent, 'Sem registros locais');
 });
 
 test('tombo exige etiqueta e ambiente real e normaliza sem inventar bem', () => {
@@ -62,13 +62,14 @@ test('tombo exige etiqueta e ambiente real e normaliza sem inventar bem', () => 
   assert.throws(() => normalize({tombo:'12',description:'Projetor',environmentId:'NAO_EXISTE'}), /ambiente/i);
 });
 
-test('UI e PWA incluem módulos; não há dados oficiais predefinidos', () => {
+test('UI separa indicadores e preserva módulo patrimonial somente como legado', () => {
   const html = read('index.html'), sw = read('sw.js'), source = read('patrimonio.js');
-  for (const id of ['energyOverview','waterOverview','auditOverview','assetModal','assetEnvironment','assetExportBtn'])
+  for (const id of ['energyOverview','indicatorLedShare','indicatorCoverage','indicatorTabLighting','indicatorTabWaste','auditOverview'])
     assert.ok(html.includes('id="' + id + '"'), id);
   assert.match(sw, /campus-auditoria-v16-5/);
   assert.match(sw, /\.\/campus-insights\.js/);
-  assert.match(sw, /\.\/patrimonio\.js/);
+  assert.match(sw, /\.\/campus-insights\.js/);
+  assert.doesNotMatch(sw, /\.\/patrimonio\.js/);
   assert.match(source, /INVENTARIO_AUXILIAR_LOCAL/);
   assert.match(source, /ownerTombo/);
   assert.match(source, /const visible = records\.filter/);
