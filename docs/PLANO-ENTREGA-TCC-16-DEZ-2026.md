@@ -91,3 +91,10 @@ Todos esses bloqueadores são requisitos reais, não itens já concluídos.
 **Limpeza de legibilidade: 10/10 grupos de módulos revisados.** Foram reorganizados trechos de mapa, cadastro, indicadores, auditoria, validação, sincronização, armazenamento, backup, restauração e ajuda. Na seleção executada, **42/42 testes passaram em simulação JavaScript V8**, com sintaxe verificada em **14 arquivos JS**. Ainda faltam testes completos no Node, navegador, IndexedDB real, Android e recuperação externa. Essa etapa concluída **não significa que o site ou os dados de campo estejam 100% prontos**.
 
 Próximos marcos para a entrega: (1) escopo definido; (2) coleta simplificada; (3) indicadores por sala e campus; (4) relatório/exportações; (5) dados reais da amostra inseridos e conferidos; (6) homologação, backup e autorização para produção. Avaliar cada marco apenas quando comprovado.
+
+
+## Entrega parcial de 07/12 — painel por módulos (v16.5.15)
+
+**Implementado na branch isolada de testes:** escolha entre Iluminação, Resíduos, Água e Climatização; iluminação como tema inicial; explicação pública da escolha das lâmpadas; resumos preliminares de contagem/percentuais LED e funcionamento por ambiente e no dispositivo da conta autorizada. As outras categorias não simulam medições. O assistente de perguntas frequentes explica o recorte e os módulos futuros. Criados testes de coerência, autorização e interface.
+
+**Ainda não implementado:** formulário simplificado sem etapas antigas obrigatórias, sistema de resíduos por pontos, consolidação real de todos os dispositivos no Supabase, relatórios finais, classificação metodológica e publicação da versão estável. **Prioridade imediatamente seguinte: simplificação do formulário de iluminação**, antes de iniciar a coleta de campo. O percentual total do projeto não deve ser aumentado apenas por ter a navegação temática pronta.
