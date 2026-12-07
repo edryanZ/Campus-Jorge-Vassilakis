@@ -5,6 +5,13 @@ const AUDIT_BACKUP = (() => {
   const button = document.getElementById('exportAuditBackupBtn');
   const status = document.getElementById('auditBackupStatus');
   const encoder = new TextEncoder();
+  const imageExtensions = Object.freeze({
+    'image/jpeg': '.jpg',
+    'image/png': '.png',
+    'image/webp': '.webp',
+    'image/heic': '.heic',
+    'image/heif': '.heif'
+  });
   const crcTable = new Uint32Array(256);
   for (let n = 0; n < 256; n++) {
     let value = n;
@@ -130,10 +137,6 @@ const AUDIT_BACKUP = (() => {
         // os bytes reais têm prioridade no manifesto exportado.
         result.size = entry.blob.size;
         // Extensão coerente com o formato real para abrir a imagem fora do app.
-        const imageExtensions = {
-          'image/jpeg': '.jpg', 'image/png': '.png',
-          'image/webp': '.webp', 'image/heic': '.heic', 'image/heif': '.heif'
-        };
         const extension = imageExtensions[entry.mimeType || entry.blob.type] || '.bin';
         const fileName = 'fotografias/' + safe(entry.auditId) + '/' +
           safe(entry.evidenceId) + extension;
