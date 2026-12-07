@@ -71,3 +71,13 @@ No Supabase, a verificação somente leitura de 07/12 registrou **3 auditorias I
 Responsabilidades: **desenvolvimento/testes** na branch isolada; **coleta presencial e conferência dos dados** com os pesquisadores; **definição e validação da amostra/indicadores** com o orientador. Nenhuma data garante a conclusão sem os dados e a autorização institucional.
 
 **Regras de segurança:** não apagar registros reais ou legados, não mexer em `main` sem aprovação explícita, não criar/ativar GitHub Actions ou CI/CD e não executar alterações destrutivas no Supabase.
+
+## Bloqueadores técnicos confirmados — resolver antes de depender dos resultados
+
+1. **Indicadores apenas locais:** `campus-insights.js` atualmente soma LED/fluorescentes consultando `AUDIT_STORAGE.listAudits()` do navegador atual. Ainda **não** representa automaticamente os dados consolidados disponíveis no Supabase em outros dispositivos. Antes da entrega, implementar visão agregada autorizada, com recorte da amostra, origem dos dados, duplicidade removida por ambiente e relatório consistente. Não mostrar contagem local como total geral do campus.
+2. **Relatório final para a redação:** o código atual do mapa não apresenta uma rotina própria completa de exportação analítica PDF/CSV por ambiente/bloco para os resultados do TCC. Tratar esse requisito como **bloqueador prioritário** para 09–15/12, não como melhoria estética.
+3. **Mapa vs instrumento de coleta:** conferir os sete registros do agrupamento 23–26 antes de iniciar a amostra. Não apagar registros reais ou fictícios já existentes: primeiro identificar e documentar quais locais devem ser excluídos ou corrigidos e ajustar seus IDs de forma não destrutiva.
+4. **Banco existente:** só há 3 auditorias `IN_PROGRESS` e 0 `COMPLETED` na checagem de 07/12. Nenhum documento pode declarar “dados completos” só porque o ambiente está cadastrado ou sincronizado.
+5. **Disponibilidade do campus:** garantir horários, entrada e consentimento para fotografias com antecedência. Atraso no acesso presencial é risco maior que pequenos ajustes de design.
+
+Todos esses bloqueadores são requisitos reais, não itens já concluídos.
