@@ -137,7 +137,10 @@ test('conclusão, avanço e sincronização consultam a mesma validação',()=>{
   const app=read('audit-app.js'),remote=read('audit-remote.js');
   assert.match(app,/AUDIT_VALIDATION\.sectionErrors\(step,\s*audit\.data\?\.\[step\]\)/);
   assert.match(app,/const validation = AUDIT_VALIDATION\.review\(audit\)/);
-  assert.match(remote,/if \(audit\.status === 'COMPLETED'\) \{\s*const result = AUDIT_VALIDATION\.review\(audit\)/);
+  assert.match(remote,/function validateCompletedAudit\(audit, shared = false\) \{/);
+  assert.match(remote,/const result = AUDIT_VALIDATION\.review\(audit\)/);
+  assert.match(remote,/validateCompletedAudit\(audit, true\)/);
+  assert.match(remote,/validateCompletedAudit\(audit\);/);
 });
 test('retificação no histórico só é oferecida para original sincronizada',()=>{
   const src=read('audit-app.js');
