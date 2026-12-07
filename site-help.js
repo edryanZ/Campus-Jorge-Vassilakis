@@ -18,7 +18,7 @@ const CJV_HELP = (() => {
       id: 'lighting',
       label: 'Como registrar lâmpadas?',
       terms: ['lampada', 'lampadas', 'led', 'fluorescente', 'fluorescentes', 'iluminacao', 'luz', 'quantidade', 'contagem'],
-      answer: 'Entre com uma conta de auditor autorizada, escolha o ambiente e inicie ou continue a auditoria. Na etapa Iluminação, registre o total, quantas são LED, fluorescentes ou outras, e eventuais defeitos. Não registre zero quando a quantidade não foi verificada. As etapas do formulário estão sendo simplificadas para a coleta de dezembro.'
+      answer: 'Entre com uma conta de auditor autorizada e escolha o ambiente. A nova coleta tem três etapas: identificação, iluminação e revisão. Conte o total, os tipos e o funcionamento das lâmpadas; deixe em branco o que não puder verificar e justifique. A fotografia é opcional. Rascunhos antigos mantêm o formulário completo.'
     },
     {
       id: 'lightingReason',

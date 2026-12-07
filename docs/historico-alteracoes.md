@@ -281,3 +281,7 @@ Novas coletas usam identificação, iluminação e revisão (`collectionScope: l
 
 ## v16.5.16.1 — integridade do escopo na sincronização
 Divergência de `collectionScope` em snapshots do mesmo registro passa a acionar a proteção de respostas locais já existente, evitando mudança silenciosa entre coleta rápida e auditoria completa. Cache atualizado. Três novos cenários fictícios exercitam a confirmação e recuperação remotas. Sem alteração do banco ou publicação.
+
+
+## v16.5.16.2 — verificação do fluxo de coleta
+Oito testes de integração com interface, armazenamento e servidor simulados exercitam identificação por mapa, navegação, captura, conclusão, reabertura, compatibilidade legada, falhas e indicadores. Ajuda rápida atualizada para três etapas. A execução em navegador real e Supabase isolado permanece pendente; não houve alteração de produção.
