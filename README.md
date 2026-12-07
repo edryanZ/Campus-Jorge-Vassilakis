@@ -23,11 +23,11 @@ O escopo da entrega foi concentrado em **iluminação por ambiente** (LED, fluor
 
 O **inventário patrimonial (tombos, bens, etiquetas e cadastro auxiliar)** saiu do escopo do TCC. Seus botões, modal e script foram removidos da interface; o arquivo legado `patrimonio.js` e eventuais dados de IndexedDB **não foram apagados** para evitar perda de informações. Equipamentos continuam sendo contados quando fazem parte do levantamento ambiental ou energético.
 
-**Estado atual da interface:** o painel ainda contém cartões legados de energia, água e papel, e o formulário ainda inclui etapas extensas. A próxima implementação reduzirá a coleta às duas frentes definidas. Indicadores só podem somar registros confirmados, distinguir dado medido de estimado e informar quantos ambientes/pontos foram avaliados. Não apresentar consumo fictício nem classificação de eficiência sem critérios.
+**Estado atual da interface:** o painel foi separado em temas: Iluminação (principal), Resíduos (em preparação), Água e Climatização (possibilidades de expansão). A aba Iluminação apresenta apenas uma **prévia de contagens locais da conta autorizada** e uma explicação pública do recorte. O formulário atual ainda tem etapas extensas e necessita simplificação; a agregação entre dispositivos no banco também não está concluída. Consulte [a definição dos módulos e indicadores](docs/INDICADORES-ILUMINACAO-E-MODULOS.md). Não apresentar consumo fictício nem classificação de eficiência sem critérios.
 
 **Cronograma detalhado:** [Plano de coleta e entrega até 16/12/2026](docs/PLANO-ENTREGA-TCC-16-DEZ-2026.md). O site precisa chegar ao fim do dia 16 com dados coletados, conferidos e exportados; o texto do TCC será finalizado até o fim de janeiro, para revisão em fevereiro e preparação para apresentação prevista em maio.
 
-O cache de desenvolvimento foi atualizado para `campus-auditoria-v16-5-14-revisao-codigo`. Não houve publicação nem alteração na `main`, que permanece na v16.5.6.
+O cache de desenvolvimento foi atualizado para `campus-auditoria-v16-5-15-indicadores-tematicos`. Não houve publicação nem alteração na `main`, que permanece na v16.5.6.
 
 O botão **Dúvidas** abre uma ajuda rápida para mapa, iluminação, resíduos, indicadores e uso da conta. As respostas estão em `site-help.js` e são programadas localmente; **não há conexão com um serviço de IA generativa nem consulta a auditorias privadas**. Essa função não substitui relatórios completos nem novas coletas ambientais.
 
