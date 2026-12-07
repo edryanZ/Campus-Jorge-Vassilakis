@@ -140,6 +140,16 @@ const AUDIT_VALIDATION = (() => {
     }
     return issues;
   }
+  const unevaluatedValues = new Set(['N/A', 'Não avaliado', 'Não informado']);
+
+  function hasSubstantiveObservation(values) {
+    return Object.entries(values).some(([name, value]) =>
+      name !== 'notes' &&
+      meaningful(value) &&
+      !unevaluatedValues.has(String(value).trim())
+    );
+  }
+
   function review(record) {
     const data = record?.data || {};
     const errors = [];
@@ -156,10 +166,7 @@ const AUDIT_VALIDATION = (() => {
         errors.push(err(step,labels[step] + ': registre ao menos um dado ou explique em Observações por que não foi avaliado.'));
       else if (step !== 'nonConformities') {
         const values = data[step] || {};
-        const substantive = Object.entries(values).some(([name,value]) =>
-          name !== 'notes' && meaningful(value) &&
-          !['N/A','Não avaliado','Não informado'].includes(String(value).trim()));
-        if (!substantive && !String(values.notes || '').trim())
+        if (!hasSubstantiveObservation(values) && !String(values.notes || '').trim())
           errors.push(err(step,labels[step] + ': descreva nas Observações por que a etapa não foi avaliada.','notes'));
       }
     }
