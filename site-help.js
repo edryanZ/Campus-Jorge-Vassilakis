@@ -47,7 +47,7 @@ const CJV_HELP = (() => {
     {
       id: 'sync',
       label: 'Meus registros foram salvos?',
-      terms: ['salvar', 'salvo', 'salvamento', 'sincronizar', 'sincronizado', 'internet', 'offline', 'pendente', 'nuvem', 'perder dados', 'dados perdidos', 'concluida'],
+      terms: ['salvar', 'salvo', 'salvou', 'salvei', 'gravou', 'salvamento', 'sincronizar', 'sincronizado', 'internet', 'offline', 'pendente', 'nuvem', 'perder dados', 'dados perdidos', 'concluida'],
       answer: '“Salvo localmente” confirma a gravação neste dispositivo; “Sincronizado” indica confirmação pelo Supabase, e “Concluída” depende de revisão da auditoria. São situações diferentes. Antes de trocar de aparelho ou limpar o navegador, confira a sincronização e mantenha um backup.'
     },
     {
@@ -63,6 +63,12 @@ const CJV_HELP = (() => {
       answer: 'Na área da conta autorizada, existe a opção de exportar um ZIP das auditorias e fotografias disponíveis neste dispositivo. Esse arquivo é confidencial e não substitui o backup completo do banco e do armazenamento remoto. Se indicar arquivo parcial, confira as fotografias ausentes.'
     },
     {
+      id: 'guide',
+      label: 'Este assistente utiliza IA?',
+      terms: ['chatbot', 'assistente', 'duvidas', 'ajuda', 'inteligencia artificial'],
+      answer: 'Este assistente usa respostas previamente programadas para dúvidas sobre o site. Ele não se conecta a um modelo de inteligência artificial, não acessa auditorias privadas e não envia as perguntas para outro serviço.'
+    },
+    {
       id: 'reports',
       label: 'Como vejo os resultados?',
       terms: ['relatorio', 'relatorios', 'pdf', 'csv', 'planilha', 'tabela', 'tabelas', 'publicar', 'publicacao', 'baixar'],
@@ -73,6 +79,12 @@ const CJV_HELP = (() => {
   const normalize = value => String(value || '').normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '').toLowerCase()
     .replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+
+  const specificTerms = new Set([
+    'backup', 'salvou', 'salvei', 'sincronizar', 'residuo', 'residuos',
+    'lampada', 'lampadas', 'iluminacao', 'indicador', 'indicadores',
+    'energia', 'consumo', 'chatbot', 'assistente'
+  ]);
 
   function resolve(question) {
     const search = normalize(question);
@@ -86,7 +98,9 @@ const CJV_HELP = (() => {
       for (const term of topic.terms) {
         const key = normalize(term);
         if (!key) continue;
-        if (padded.includes(' ' + key + ' ')) score += key.includes(' ') ? 4 : 2;
+        if (padded.includes(' ' + key + ' ')) {
+          score += key.includes(' ') ? 4 : specificTerms.has(key) ? 5 : 2;
+        }
         else if (key.length > 5 && search.split(' ').some(word =>
           word.length > 5 && (word.startsWith(key) || key.startsWith(word)))) score += 1;
       }
