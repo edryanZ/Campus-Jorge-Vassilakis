@@ -442,19 +442,26 @@ const AUDIT_REMOTE = (() => {
     return conflict;
   }
 
+  function validateCompletedAudit(audit, shared = false) {
+    if (audit.status !== 'COMPLETED') return;
+
+    const result = AUDIT_VALIDATION.review(audit);
+    if (result.valid) return;
+
+    if (shared) {
+      throw Error('A conclusão compartilhada contém ' + result.errors.length +
+        ' pendência(s). Revise os campos e mantenha o registro local.');
+    }
+    throw Error('A auditoria concluída possui ' + result.errors.length +
+      ' pendência(s) de validação. Dados preservados no dispositivo; nenhuma conclusão será enviada.');
+  }
+
   async function syncSharedAuditOnce(record, user) {
     if (!record?.collaborationEditorId || record.collaborationEditorId !== user.id)
       return { skipped: true, reason: 'OTHER_OWNER' };
     const audit = structuredClone(record);
     audit.mutationId ||= newId('MUTATION');
-    // Mesmo em uma chamada de sincronização direta, nunca enviar uma
-    // auditoria concluída com campos incoerentes.
-    if (audit.status === 'COMPLETED') {
-      const result = AUDIT_VALIDATION.review(audit);
-      if (!result.valid) throw Error(
-        'A conclusão compartilhada contém ' + result.errors.length +
-        ' pendência(s). Revise os campos e mantenha o registro local.');
-    }
+    validateCompletedAudit(audit, true);
     const { data, error } = await client.rpc('sync_shared_audit', {
       p_id: audit.auditId,
       p_private_payload: audit,
@@ -504,12 +511,7 @@ const AUDIT_REMOTE = (() => {
     audit.ownerId ||= user.id;
     audit.localOwnerKey = null;
     audit.mutationId ||= newId('MUTATION');
-    if (audit.status === 'COMPLETED') {
-      const result = AUDIT_VALIDATION.review(audit);
-      if (!result.valid) throw Error(
-        'A auditoria concluída possui ' + result.errors.length +
-        ' pendência(s) de validação. Dados preservados no dispositivo; nenhuma conclusão será enviada.');
-    }
+    validateCompletedAudit(audit);
     audit.syncState = 'PENDING'; audit.syncError = null;
     // Não gravar um snapshot antigo por cima de uma edição mais nova.
     // A preparação usa a mesma transação atômica da confirmação remota.
