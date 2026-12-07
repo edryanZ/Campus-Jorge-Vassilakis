@@ -549,7 +549,7 @@ body.audit-open { overflow: hidden; }
 }
 
 
-/* v16 — Central de Auditorias */
+/* Central de auditorias */
 .audit-center-sheet { max-width: 780px; width: min(96vw, 780px); }
 .audit-center-controls { display: grid; grid-template-columns: minmax(0, 1fr) minmax(150px, 210px); gap: 8px 14px; padding: 16px 20px; }
 .audit-center-controls label { font-size: 0.85rem; font-weight: 700; color: #334155; }
@@ -568,7 +568,7 @@ body.audit-open { overflow: hidden; }
   .top-actions #auditCenterBtn { display: inline-flex; }
 }
 
-/* v16.1 — correção responsiva testada */
+/* Ajustes de navegação para telas pequenas */
 @media (min-width: 821px) and (max-width: 1100px) {
   .topbar {
     height: auto;
@@ -595,7 +595,7 @@ body.audit-open { overflow: hidden; }
   .audit-center-sheet { width: 100%; max-width: 100%; }
 }
 
-/* v16.1 — cadastro, aprovacao e leitura publica */
+/* Contas, permissões e consulta pública */
 .auth-sheet { overflow-y: auto; max-height: calc(100dvh - 24px); }
 #signupForm[hidden], #authForm[hidden], #showSignupBtn[hidden],
 #signOutBtn[hidden], #syncNowBtn[hidden], #adminRequestsPanel[hidden] {
@@ -624,7 +624,7 @@ body.audit-open { overflow: hidden; }
 }
 
 
-/* 2026-11-13 — Painel de indicadores sem dados inventados; mapa fixo no mobile. */
+/* Indicadores ambientais e navegação móvel do mapa */
 body { display: flex; flex-direction: column; height: 100dvh; }
 .topbar { flex: 0 0 auto; }
 .campus-overview {
