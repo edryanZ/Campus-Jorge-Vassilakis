@@ -18,3 +18,8 @@ Ao trocar conta, sair ou identificar permissão revogada, ocultar imediatamente 
 ## Prioridade 5 — Números e estados de coleta
 
 O formulário deve mostrar erros de campos incoerentes antes de avançar e apontar o campo problemático, mantendo a versão parcial recuperável. `input[type=number]` com `validity.badInput` não pode virar campo vazio no `FormData`; bloquear fechamento/conclusão até correção. A interface separa status do documento (rascunho, em andamento, concluído), etapas revisadas e estado do envio (local, pendente, sincronizado, erro, conflito). Na Central, registro sincronizado sem coleta não deve aparecer como auditoria preenchida. A retificação precisa exibir o ID e a justificativa da auditoria anterior, sem prometer publicação automática.
+
+
+## Ajuda rápida do site — v16.5.13
+
+O painel de perguntas frequentes deve ser discreto, responsivo e utilizável com teclado e leitor de tela. Exibe respostas estáticas para dúvidas sobre funções existentes. Não precisa de login, não lê auditorias privadas, não utiliza APIs externas e não deve prometer relatórios ainda não disponíveis. A interface identifica explicitamente que são respostas programadas, não IA generativa.
