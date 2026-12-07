@@ -249,3 +249,17 @@ Relatório complementar: `docs/revisao-sincronizacao-v16-2-2026-10-28.md`.
 - Adicionado `.editorconfig` e o padrão editorial `docs/PADRAO-DE-CODIGO.md` para revisões futuras.
 - Criados 6 testes para o módulo de ajuda e os indicadores, além da regressão de escopo patrimonial. **11/11 cenários aprovados em simulação de JavaScript V8**, seis arquivos principais compilados sintaticamente; falta teste integral com Node, navegador e Android.
 - **Sem alteração na main, banco Supabase, dados de auditoria ou GitHub Actions.**
+
+
+## 07/12/2026 — Revisão de legibilidade concluída em branch isolada (v16.5.14)
+
+- Revisão incremental dos 10 grupos essenciais: mapa, cadastro, indicadores, formulário, validação, sincronização, IndexedDB, backup, restauração e ajuda.
+- Em `audit-app.js`, os limites de campos numéricos passaram a ser definidos fora da função de montagem do HTML; rótulos de situação foram agrupados em tabelas imutáveis, preservando 42 combinações de campos e nove estados comparados antes/depois.
+- Em `audit-sync-core.js`, unificada a detecção de respostas substantivas sem perder `0` ou `false` e sem alterar o comportamento de preservação de conflitos (100 comparações de fixtures).
+- Em `audit-remote.js`, criada função única para conferir auditorias concluídas antes de envio próprio ou compartilhado, sem alterar mensagens de erro, RPCs, RLS ou permissões (12 cenários comparados).
+- Em `audit-validation.js`, extraída verificação de observações substantivas (48 casos de regressão); em `audit-storage.js`, simplificada a seleção de pendências sem alterar transações ou índices.
+- Em `app.js`, unificado o despacho de eventos do mapa; no backup, centralizada a tabela de extensões das fotografias (sete formatos); na restauração, simplificada a validação de IDs preservando 11 casos.
+- Adicionado `tests/refatoracao-segura-v16-5-14.test.cjs` (sete cenários). Atualizados os testes anteriores para validar o novo helper compartilhado, sem retirar a exigência de revisão.
+- **42/42 testes simulados V8 aprovados** na seleção das suites de validação, ajuda, escopo e refatoração; **14 arquivos JS** sem erro de sintaxe nesta conferência. Ainda faltam `node --test tests/*.test.cjs` completo, testes reais Android/IndexedDB/câmera/rede e validação do backup externo.
+- Atualizado cache para `campus-auditoria-v16-5-14-revisao-codigo`. Novo escopo do TCC no plano: iluminação por ambiente e resíduos por pontos do campus; formulários/indicadores efetivos ainda exigem implementação.
+- Preservados os dados reais e legados; **nenhuma alteração em `main`, produção, Supabase, GitHub Actions ou CI/CD**. O trabalho não altera nem oculta histórico de autoria/proveniência.
