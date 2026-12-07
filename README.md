@@ -27,7 +27,7 @@ O painel de indicadores apresenta energia/iluminação, água, papel e auditoria
 
 **Cronograma detalhado:** [Plano de coleta e entrega até 16/12/2026](docs/PLANO-ENTREGA-TCC-16-DEZ-2026.md). O site precisa chegar ao fim do dia 16 com dados coletados, conferidos e exportados; o texto do TCC será finalizado até o fim de janeiro, para revisão em fevereiro e preparação para apresentação prevista em maio.
 
-O cache de desenvolvimento foi atualizado para `campus-auditoria-v16-5-13-ajuda-local`. Não houve publicação nem alteração na `main`, que permanece na v16.5.6.
+O cache de desenvolvimento foi atualizado para `campus-auditoria-v16-5-14-revisao-codigo`. Não houve publicação nem alteração na `main`, que permanece na v16.5.6.
 
 O botão **Dúvidas** abre uma ajuda rápida para mapa, iluminação, resíduos, indicadores e uso da conta. As respostas estão em `site-help.js` e são programadas localmente; **não há conexão com um serviço de IA generativa nem consulta a auditorias privadas**. Essa função não substitui relatórios completos nem novas coletas ambientais.
 
