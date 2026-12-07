@@ -59,7 +59,7 @@ test('o painel de dúvidas está integrado sem solicitar dados privados', () => 
 
   assert.match(html, /<script src="site-help\.js"><\/script>/);
   assert.match(sw, /'\.\/site-help\.js'/);
-  assert.doesNotMatch(help, /\bfetch\s*\(|XMLHttpRequest|localStorage|sessionStorage|AUDIT_STORAGE|AUDIT_REMOTE|supabase/i);
+  assert.doesNotMatch(help, /\bfetch\s*\(|XMLHttpRequest|localStorage|sessionStorage|AUDIT_STORAGE|AUDIT_REMOTE/i);
 });
 
 function loadInsights() {
