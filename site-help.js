@@ -21,10 +21,22 @@ const CJV_HELP = (() => {
       answer: 'Entre com uma conta de auditor autorizada, escolha o ambiente e inicie ou continue a auditoria. Na etapa Iluminação, registre o total, quantas são LED, fluorescentes ou outras, e eventuais defeitos. Não registre zero quando a quantidade não foi verificada. As etapas do formulário estão sendo simplificadas para a coleta de dezembro.'
     },
     {
+      id: 'lightingReason',
+      label: 'Por que estudamos a iluminação?',
+      terms: ['por que', 'porque', 'escolhemos', 'escolheram', 'justificativa', 'motivo da escolha', 'tema escolhido', 'luz no tcc'],
+      answer: 'A iluminação foi escolhida porque podemos contar lâmpadas por ambiente, comparar tecnologias LED e fluorescente e identificar oportunidades de melhoria. A porcentagem de LED mostra a composição da iluminação, não comprova eficiência energética sozinha. O consumo depende de potência e horas de uso documentadas.'
+    },
+    {
+      id: 'indicatorModules',
+      label: 'Quais temas o protótipo contempla?',
+      terms: ['modulos', 'modulo', 'categorias ambientais', 'outros indicadores', 'outros temas', 'temas do prototipo', 'expansao futura'],
+      answer: 'O protótipo foi organizado por temas. Iluminação é o módulo principal da pesquisa; resíduos está em preparação para os pontos do campus; água e climatização são possibilidades de expansão. Os módulos futuros não representam coletas ou indicadores já realizados.'
+    },
+    {
       id: 'indicators',
       label: 'Como funcionam os indicadores?',
       terms: ['indicador', 'indicadores', 'indice', 'indices', 'painel', 'percentual', 'porcentagem', 'campus todo', 'geral', 'grafico', 'resultado'],
-      answer: 'Os indicadores resumem apenas os ambientes com registros disponíveis e verificados. O percentual de LED é calculado dividindo a quantidade de LED pelo total de lâmpadas contabilizadas. Os números exibidos atualmente podem ser somente deste dispositivo; a consolidação entre dispositivos e o painel completo do campus ainda precisam ser homologados.'
+      answer: 'Selecione a aba Iluminação no painel. O resumo mostra contagens locais de ambientes com total informado; o percentual de LED considera apenas ambientes com total e quantidade LED válidos. A visualização atual é preliminar e restrita à conta autorizada. A consolidação dos dados do campus e a classificação de desempenho ainda dependem de implementação e metodologia.'
     },
     {
       id: 'energy',
@@ -99,7 +111,7 @@ const CJV_HELP = (() => {
         const key = normalize(term);
         if (!key) continue;
         if (padded.includes(' ' + key + ' ')) {
-          score += key.includes(' ') ? 4 : specificTerms.has(key) ? 5 : 2;
+          score += key.includes(' ') ? 7 : specificTerms.has(key) ? 5 : 2;
         }
         else if (key.length > 5 && search.split(' ').some(word =>
           word.length > 5 && (word.startsWith(key) || key.startsWith(word)))) score += 1;
@@ -154,7 +166,7 @@ const CJV_HELP = (() => {
     }
 
     for (const topic of topics.filter(item =>
-      ['site', 'map', 'lighting', 'waste', 'indicators', 'sync'].includes(item.id))) {
+      ['site', 'map', 'lighting', 'lightingReason', 'indicatorModules', 'waste', 'indicators', 'sync'].includes(item.id))) {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'help-question-choice';
