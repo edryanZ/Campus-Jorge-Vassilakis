@@ -4,6 +4,7 @@ const AUDIT_STORAGE = (() => {
   const DB_NAME = 'campus-jorge-vassilakis-auditorias';
   const DB_VERSION = 3;
   const STORES = Object.freeze({ AUDITS: 'audits', EVIDENCE: 'evidence', META: 'meta', CONFLICTS: 'conflicts' });
+  const UNSENT_STATES = new Set(['LOCAL_ONLY', 'PENDING', 'ERROR', 'CONFLICT']);
   let databasePromise;
 
   function openDatabase() {
@@ -538,11 +539,14 @@ const AUDIT_STORAGE = (() => {
 
   async function listPending() {
     const [audits, evidence] = await Promise.all([listAudits(), listEvidence()]);
-    const pendingStates = new Set(['LOCAL_ONLY', 'PENDING', 'ERROR', 'CONFLICT']);
-    const normalAuditIds = new Set(audits.filter(item => !AUDIT_SYNC_CORE.isRecoveryAudit(item)).map(item => item.auditId));
+    const regularAudits = audits.filter(item => !AUDIT_SYNC_CORE.isRecoveryAudit(item));
+    const regularIds = new Set(regularAudits.map(item => item.auditId));
+
     return {
-      audits: audits.filter(item => pendingStates.has(item.syncState) && !AUDIT_SYNC_CORE.isRecoveryAudit(item)),
-      evidence: evidence.filter(item => normalAuditIds.has(item.auditId) && pendingStates.has(item.syncState || 'LOCAL_ONLY'))
+      audits: regularAudits.filter(item => UNSENT_STATES.has(item.syncState)),
+      evidence: evidence.filter(item =>
+        regularIds.has(item.auditId) && UNSENT_STATES.has(item.syncState || 'LOCAL_ONLY')
+      )
     };
   }
 
