@@ -117,6 +117,8 @@ const CAMPUS_INSIGHTS = (() => {
     let lamps = 0;
     let led = 0;
     let fluorescent = 0;
+    let ledRooms = 0;
+    let fluorescentRooms = 0;
     let ledDenominator = 0;
     let functioning = 0;
     let functioningDenominator = 0;
@@ -127,10 +129,14 @@ const CAMPUS_INSIGHTS = (() => {
       countedRooms++;
       lamps += values.total;
       if (values.led !== null) {
+        ledRooms++;
         led += values.led;
         ledDenominator += values.total;
       }
-      if (values.fluorescent !== null) fluorescent += values.fluorescent;
+      if (values.fluorescent !== null) {
+        fluorescentRooms++;
+        fluorescent += values.fluorescent;
+      }
       if (values.working !== null) {
         functioning += values.working;
         functioningDenominator += values.total;
@@ -138,7 +144,7 @@ const CAMPUS_INSIGHTS = (() => {
     }
 
     return {
-      countedRooms, lamps, led, fluorescent,
+      countedRooms, lamps, led, fluorescent, ledRooms, fluorescentRooms,
       ledShare: ledDenominator ? Math.round(led / ledDenominator * 100) : null,
       workingShare: functioningDenominator
         ? Math.round(functioning / functioningDenominator * 100) : null
@@ -223,7 +229,8 @@ const CAMPUS_INSIGHTS = (() => {
         ? summary.environments + ' ambiente(s) neste dispositivo'
         : 'Sem registros locais';
       display.energy.textContent = lighting.countedRooms
-        ? lighting.led + ' LED · ' + lighting.fluorescent + ' fluorescentes'
+        ? (lighting.ledRooms ? lighting.led + ' LED' : 'LED sem registro') + ' · ' +
+          (lighting.fluorescentRooms ? lighting.fluorescent + ' fluorescentes' : 'Fluorescentes sem registro')
         : 'Sem contagens completas';
       display.ledShare.textContent = lighting.ledShare === null
         ? 'Não calculada' : lighting.ledShare + '% (prévia local)';
