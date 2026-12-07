@@ -19,19 +19,24 @@ const AUDIT_DATA = (() => {
     return `${block}-${slug(item.floorId || 'GERAL')}-${slug(item.name)}`;
   }
 
-  const environments = CAMPUS_DATA.blocks.flatMap(block => [
-    ...(block.rooms || []), ...(block.amenities || [])
-  ].map(item => Object.freeze({
-    environmentId: permanentId(block.id, item),
-    mapId: item.id,
-    blockId: block.id,
-    blockName: block.label,
-    roomNumber: item.number || null,
-    name: item.name,
-    type: item.category,
-    floorId: item.floorId || null,
-    auditEnabled: true
-  })));
+  const environments = CAMPUS_DATA.blocks.flatMap(block => {
+    const locations = [
+      ...(block.rooms || []),
+      ...(block.amenities || [])
+    ];
+
+    return locations.map(item => Object.freeze({
+      environmentId: permanentId(block.id, item),
+      mapId: item.id,
+      blockId: block.id,
+      blockName: block.label,
+      roomNumber: item.number || null,
+      name: item.name,
+      type: item.category,
+      floorId: item.floorId || null,
+      auditEnabled: true
+    }));
+  });
 
   // O Bloco K permanece visível no mapa, mas não entra no cadastro de coleta até o levantamento ser confirmado.
   const pendingBlocks = Object.freeze([{ blockId: 'bloco-k', reason: 'Levantamento ambiental e espacial ainda incompleto.' }]);
