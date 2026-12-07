@@ -19,11 +19,11 @@ O projeto não exige instalação de dependências nem processo de compilação.
 
 ## Escopo fechado para a entrega de 16/12/2026 — branch de testes
 
-O protótipo será concluído com **auditorias ambientais, indicadores fundamentados em dados reais da amostra e relatórios exportáveis**. A coleta deve cobrir as salas representativas e ambientes de funções distintas delimitados metodologicamente; não equivalerá automaticamente a um censo de todo o campus.
+O escopo da entrega foi concentrado em **iluminação por ambiente** (LED, fluorescentes, outras, funcionamento e possíveis estimativas com fonte documentada) e **resíduos por pontos do campus**. O sistema deverá agregar resultados por ambiente, bloco e amostra, informar a cobertura do levantamento e gerar relatórios exportáveis. Uma amostra não equivale automaticamente ao total do campus.
 
 O **inventário patrimonial (tombos, bens, etiquetas e cadastro auxiliar)** saiu do escopo do TCC. Seus botões, modal e script foram removidos da interface; o arquivo legado `patrimonio.js` e eventuais dados de IndexedDB **não foram apagados** para evitar perda de informações. Equipamentos continuam sendo contados quando fazem parte do levantamento ambiental ou energético.
 
-O painel de indicadores apresenta energia/iluminação, água, papel e auditorias; números medidos e estimados são identificados e ausência de dados não pode virar consumo fictício. Os indicadores devem ser calculados apenas com as informações confirmadas, respeitando fonte, amostra e limites da pesquisa.
+**Estado atual da interface:** o painel ainda contém cartões legados de energia, água e papel, e o formulário ainda inclui etapas extensas. A próxima implementação reduzirá a coleta às duas frentes definidas. Indicadores só podem somar registros confirmados, distinguir dado medido de estimado e informar quantos ambientes/pontos foram avaliados. Não apresentar consumo fictício nem classificação de eficiência sem critérios.
 
 **Cronograma detalhado:** [Plano de coleta e entrega até 16/12/2026](docs/PLANO-ENTREGA-TCC-16-DEZ-2026.md). O site precisa chegar ao fim do dia 16 com dados coletados, conferidos e exportados; o texto do TCC será finalizado até o fim de janeiro, para revisão em fevereiro e preparação para apresentação prevista em maio.
 
@@ -31,7 +31,7 @@ O cache de desenvolvimento foi atualizado para `campus-auditoria-v16-5-14-revisa
 
 O botão **Dúvidas** abre uma ajuda rápida para mapa, iluminação, resíduos, indicadores e uso da conta. As respostas estão em `site-help.js` e são programadas localmente; **não há conexão com um serviço de IA generativa nem consulta a auditorias privadas**. Essa função não substitui relatórios completos nem novas coletas ambientais.
 
-O código segue o [padrão de edição e manutenção](docs/PADRAO-DE-CODIGO.md), com revisões incrementais e preservação das rotinas críticas de auditoria.
+O código segue o [padrão de edição e manutenção](docs/PADRAO-DE-CODIGO.md). A limpeza incremental de legibilidade foi concluída nos módulos planejados em 07/12, com **42 testes simulados aprovados** e sintaxe de 14 arquivos JS conferida. Falta homologação completa no Node, navegador e Android; por isso, a revisão de código não equivale à liberação da coleta em produção.
 
 ## Histórico: segurança e sincronização v15
 
