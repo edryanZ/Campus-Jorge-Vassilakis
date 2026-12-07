@@ -101,3 +101,29 @@ test('recuperação parcial não escreve em cima do registro local', async () =>
   assert.equal(fake.writes.length, 0);
   assert.equal(fake.get().data.lighting.led, '5');
 });
+
+test('escopo da coleta não pode desaparecer nem mudar na confirmação remota', () => {
+  const lighting = { ...local, collectionScope: 'lighting' };
+  assert.equal(core.hasMissingCollectedAnswers(lighting, local), true);
+  assert.equal(core.hasMissingCollectedAnswers(local, lighting), true);
+  assert.equal(core.hasMissingCollectedAnswers(lighting, { ...lighting, serverRevision: 6 }), false);
+});
+test('confirmação sem escopo mantém coleta rápida local e sinaliza conflito', async () => {
+  const lighting = { ...local, collectionScope: 'lighting' };
+  const fake = fakeStore(lighting);
+  const method = extract('  async function saveRemoteAcknowledgment(record, sentMutationId)',
+    '  // Uma consulta remota', 'saveRemoteAcknowledgment', fake.db);
+  const result = await method({ ...local, serverRevision: 6 }, local.mutationId);
+  assert.equal(result.superseded, true);
+  assert.equal(result.audit.syncState, 'CONFLICT');
+  assert.equal(fake.get().collectionScope, 'lighting');
+});
+test('consulta remota sem escopo não substitui coleta rápida sincronizada', async () => {
+  const fake = fakeStore({ ...local, collectionScope: 'lighting' });
+  const method = extract('  async function saveRemoteIfClean(record)',
+    '  const setMeta', 'saveRemoteIfClean', fake.db);
+  const result = await method({ ...local, serverRevision: 6 });
+  assert.equal(result.saved, false);
+  assert.equal(result.protectedLocal, true);
+  assert.equal(fake.writes.length, 0);
+});

@@ -387,7 +387,7 @@ const AUDIT_STORAGE = (() => {
           lastSyncedAt: remote.lastSyncedAt || current.lastSyncedAt,
           syncState: missingAnswers || safetyHold || current.syncState === 'CONFLICT' ? 'CONFLICT' : 'PENDING',
           syncError: missingAnswers
-            ? 'A confirmação remota não contém respostas locais; dados preservados para comparação.'
+            ? 'A confirmação remota não contém respostas locais ou diverge do escopo; dados preservados para comparação.'
             : safetyHold || current.syncState === 'CONFLICT' ? current.syncError : null
         } : remote;
         const put = store.put(result);

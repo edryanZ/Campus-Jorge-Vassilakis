@@ -106,6 +106,8 @@ const AUDIT_SYNC_CORE = (() => {
 
   // Se a resposta local não existir no servidor, preservar as duas versões.
   function hasMissingCollectedAnswers(local = {}, remote = {}) {
+    // O escopo define a navegação e a validação; não pode mudar em um mesmo registro.
+    if ((local.collectionScope || null) !== (remote.collectionScope || null)) return true;
     for (const [section, fields] of Object.entries(local.data || {})) {
       if (!fields || typeof fields !== 'object') continue;
       for (const [field, value] of Object.entries(fields)) {

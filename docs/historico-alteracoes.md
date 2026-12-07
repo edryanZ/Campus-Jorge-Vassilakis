@@ -277,3 +277,7 @@ Relatório complementar: `docs/revisao-sincronizacao-v16-2-2026-10-28.md`.
 
 ## v16.5.16 — coleta rápida de iluminação
 Novas coletas usam identificação, iluminação e revisão (`collectionScope: lighting`). Rascunhos antigos e retificações de auditorias completas mantêm as nove etapas e respostas; retificações de coletas de iluminação mantêm o escopo específico. Total contado e revisão obrigatórios; contagens desconhecidas ficam em branco com justificativa; fotografia e conclusão textual opcionais. Não exige climatização, equipamentos, água, resíduos ou infraestrutura. Sem alterações de mapa, IDs, RLS, tabelas, publicação automática ou mecanismo de sincronização. Homologação em navegador, Android e servidor pendente.
+
+
+## v16.5.16.1 — integridade do escopo na sincronização
+Divergência de `collectionScope` em snapshots do mesmo registro passa a acionar a proteção de respostas locais já existente, evitando mudança silenciosa entre coleta rápida e auditoria completa. Cache atualizado. Três novos cenários fictícios exercitam a confirmação e recuperação remotas. Sem alteração do banco ou publicação.
