@@ -238,3 +238,14 @@ Relatório complementar: `docs/revisao-sincronizacao-v16-2-2026-10-28.md`.
 - Auditada sem alterações uma inconsistência importante do cadastro: existem 46 registros de ambientes, sete no agrupamento 23–26 previamente solicitado para remoção, e Bloco K pendente. Essa lista deve ser conciliada antes de coletar; não houve exclusão automática de IDs.
 - Versionado cache `campus-auditoria-v16-5-12-escopo-ambiental`; adicionados cinco testes para evitar retorno acidental do módulo de tombos.
 - **Sem alterações na main, banco Supabase, auditorias reais ou GitHub Actions.**
+
+
+## 07/12/2026 — Limpeza incremental e painel de dúvidas (v16.5.13)
+
+- Integrado `site-help.js` à interface, com perguntas frequentes sobre mapa, iluminação, indicadores, resíduos, acesso, evidências, backups e sincronização. Respostas por correspondência local de termos; nenhuma chamada de rede ou leitura de auditorias privadas.
+- Adicionados botão, painel responsivo, controles de teclado, perguntas sugeridas e mensagens acessíveis. Novo módulo incluído no pré-cache do service worker.
+- Refatorado `campus-insights.js` com nomes e etapas mais explícitos, preservando regras de permissão e cálculos. A apresentação atual continua restrita a dados locais da conta; agregação geral entre dispositivos segue pendente.
+- Reorganizada a construção do cadastro de ambientes em `audit-data.js`; comparação dos resultados antes/depois confirmou **46 registros idênticos**. Limpos cabeçalhos históricos do CSS sem remover regras de segurança.
+- Adicionado `.editorconfig` e o padrão editorial `docs/PADRAO-DE-CODIGO.md` para revisões futuras.
+- Criados 6 testes para o módulo de ajuda e os indicadores, além da regressão de escopo patrimonial. **11/11 cenários aprovados em simulação de JavaScript V8**, seis arquivos principais compilados sintaticamente; falta teste integral com Node, navegador e Android.
+- **Sem alteração na main, banco Supabase, dados de auditoria ou GitHub Actions.**
