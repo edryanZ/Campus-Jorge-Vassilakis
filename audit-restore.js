@@ -23,10 +23,13 @@ const AUDIT_RESTORE = (() => {
     value.length <= 220 && !/[\u0000-\u001f]/.test(value);
   function uniqueIds(items, key) {
     const seen = new Set();
+
     for (const item of items) {
-      if (!item || !validId(item[key]) || seen.has(item[key]))
+      const id = item?.[key];
+      if (!validId(id) || seen.has(id)) {
         throw Error('Identificador ausente ou duplicado no backup: ' + key);
-      seen.add(item[key]);
+      }
+      seen.add(id);
     }
   }
   async function crc32(blob) {
