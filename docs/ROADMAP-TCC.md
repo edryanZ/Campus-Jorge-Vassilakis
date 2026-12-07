@@ -16,3 +16,8 @@ Não ativar deploy, Actions, serviços pagos ou publicar registros privados para
 ## Estado da etapa de validação de dados (01/12/2026)
 
 O código da prioridade 5 foi implementado na branch de testes v16.5.11, com 24 testes simulados próprios e regressões parciais. Não é autorização para iniciar coletas reais: o checklist de campo ainda depende de backup PostgreSQL+Storage, testes com perfis ADMIN/AUDITOR em browser/Android, verificações no banco e conclusão das próximas prioridades.
+
+
+## Novo prazo e escopo aprovado — 07/12/2026
+
+O inventário patrimonial (tombos e bens) foi **retirado do escopo atual**, sem exclusão de dados legados. A entrega de **16/12/2026** exige sistema com auditorias reais da **amostra metodologicamente definida** já coletadas, sincronizadas e exportadas em relatórios/tabelas/gráficos. Os 46 registros atuais do instrumento ainda precisam de conferência, pois há um agrupamento 23–26 anteriormente solicitado para remoção e o Bloco K está pendente. A escrita do TCC ficará concentrada no recesso 20/12–10/01 e no restante de janeiro, com versão integral planejada para 31/01/2027, revisão de fevereiro a abril e apresentação prevista para maio. Plano detalhado: `docs/PLANO-ENTREGA-TCC-16-DEZ-2026.md`.
