@@ -263,3 +263,13 @@ Relatório complementar: `docs/revisao-sincronizacao-v16-2-2026-10-28.md`.
 - **42/42 testes simulados V8 aprovados** na seleção das suites de validação, ajuda, escopo e refatoração; **14 arquivos JS** sem erro de sintaxe nesta conferência. Ainda faltam `node --test tests/*.test.cjs` completo, testes reais Android/IndexedDB/câmera/rede e validação do backup externo.
 - Atualizado cache para `campus-auditoria-v16-5-14-revisao-codigo`. Novo escopo do TCC no plano: iluminação por ambiente e resíduos por pontos do campus; formulários/indicadores efetivos ainda exigem implementação.
 - Preservados os dados reais e legados; **nenhuma alteração em `main`, produção, Supabase, GitHub Actions ou CI/CD**. O trabalho não altera nem oculta histórico de autoria/proveniência.
+
+## 07/12/2026 — Indicadores temáticos e justificativa do foco em iluminação (v16.5.15)
+
+- Substituído o antigo painel de energia/água/papel por categorias distintas: Iluminação (ativa), Resíduos (em preparação), Água e Climatização (expansões futuras). O botão de auditorias permanece disponível.
+- Inserida justificativa pública da escolha da iluminação, com referência técnica ao Inmetro; nenhuma classificação automática de desempenho energético.
+- Implementada prévia autorizada de iluminação por sala e agregação entre os ambientes do dispositivo, sem expor registros privados a visitantes. O percentual geral usa a soma ponderada por quantidade de lâmpadas; valores incoerentes são descartados e campos em branco não equivalem a zero. A prévia pode incluir rascunhos e **não substitui indicadores institucionais ou dados concluídos**.
+- Atualizada FAQ sobre justificativa e módulos previstos, sem IA generativa e sem consultas externas. Atualizada PWA para `campus-auditoria-v16-5-15-indicadores-tematicos`.
+- Criado `docs/INDICADORES-ILUMINACAO-E-MODULOS.md`, definindo fórmula, cobertura e limites científicos dos indicadores.
+- Adicionados sete testes temáticos, com sete cenários aprovados em simulação V8; 11 testes de regressão de ajuda/escopo também passaram. Testes completos Node, Android e integração remota ainda pendentes.
+- Formulário enxuto, dados consolidados do Supabase e módulo de resíduos por pontos **não foram implementados nesta etapa**. Sem alterações na `main`, no banco de produção ou GitHub Actions.
