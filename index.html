@@ -373,6 +373,28 @@
     </section>
   </div>
 
+  <button id="helpToggle" class="help-toggle" type="button" aria-controls="helpPanel" aria-expanded="false">
+    <span aria-hidden="true">?</span> Dúvidas
+  </button>
+
+  <section id="helpPanel" class="help-panel" aria-labelledby="helpTitle" role="dialog" aria-modal="false" hidden>
+    <header class="help-header">
+      <div>
+        <h2 id="helpTitle">Ajuda do CJV</h2>
+        <p>Orientações rápidas sobre o mapa e as auditorias.</p>
+      </div>
+      <button id="helpClose" type="button" aria-label="Fechar ajuda">×</button>
+    </header>
+    <div id="helpMessages" class="help-messages" aria-live="polite" aria-relevant="additions text"></div>
+    <div id="helpQuestions" class="help-questions" aria-label="Perguntas frequentes"></div>
+    <form id="helpForm" class="help-form">
+      <label class="sr-only" for="helpQuestion">Digite sua dúvida sobre o site</label>
+      <input id="helpQuestion" type="text" maxlength="200" placeholder="Escreva sua dúvida..." autocomplete="off" />
+      <button type="submit">Enviar</button>
+    </form>
+    <p class="help-note">Respostas programadas com base nas funções do site. Nenhuma mensagem é enviada a serviços externos.</p>
+  </section>
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
   <script src="supabase-config.js"></script>
   <script src="campus-data.js"></script>
@@ -386,6 +408,7 @@
   <script src="audit-backup.js"></script>
   <script src="audit-restore.js"></script>
   <script src="campus-insights.js"></script>
+  <script src="site-help.js"></script>
   <script>
     if ('serviceWorker' in navigator && location.protocol !== 'file:') {
       navigator.serviceWorker.register('./sw.js').catch(error => console.warn('[ServiceWorker]', error));
