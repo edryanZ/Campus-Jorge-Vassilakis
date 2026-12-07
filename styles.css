@@ -695,6 +695,7 @@ body { display: flex; flex-direction: column; height: 100dvh; }
   font-weight: 500;
   margin-top: 2px;
 }
+.indicator-metrics[hidden], .indicator-rationale[hidden] { display: none !important; }
 .indicator-metrics {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
