@@ -17,13 +17,17 @@ Depois acesse `http://localhost:8000`.
 
 O projeto não exige instalação de dependências nem processo de compilação. A biblioteca `supabase-js` está fixada na versão `2.117.3` por CDN e é armazenada pelo service worker após o primeiro carregamento bem-sucedido.
 
-## Primeiras entregas do painel ambiental e patrimônio (branch de testes)
+## Escopo fechado para a entrega de 16/12/2026 — branch de testes
 
-A faixa de indicadores mostra energia, água, papel, auditorias e patrimônio. Para contas aprovadas, os números de lâmpadas LED e fluorescentes, os registros de instalações hidráulicas e a quantidade de ambientes auditados vêm apenas do armazenamento **local da conta autorizada**, sem representar o total oficial do campus. Isso não equivale a consumo medido nem a nota de sustentabilidade. Papel requer levantamento por setor e metodologia aprovada.
+O protótipo será concluído com **auditorias ambientais, indicadores fundamentados em dados reais da amostra e relatórios exportáveis**. A coleta deve cobrir as salas representativas e ambientes de funções distintas delimitados metodologicamente; não equivalerá automaticamente a um censo de todo o campus.
 
-O painel **Patrimônio** oferece cadastro auxiliar de tombos existentes (etiqueta, descrição, localização, estado e observações). Os registros ficam somente no IndexedDB deste navegador e nesta conta, sem comunicação com o patrimônio oficial nem sincronização. Atribuição de tombo oficial, importação institucional e edição de bens permanecem futuras. É possível exportar um CSV para conferência e cópia de segurança deste dispositivo, sem sincronizar com a UNIR. Guarde uma cópia externa dos dados relevantes até que exista mecanismo institucional validado.
+O **inventário patrimonial (tombos, bens, etiquetas e cadastro auxiliar)** saiu do escopo do TCC. Seus botões, modal e script foram removidos da interface; o arquivo legado `patrimonio.js` e eventuais dados de IndexedDB **não foram apagados** para evitar perda de informações. Equipamentos continuam sendo contados quando fazem parte do levantamento ambiental ou energético.
 
-O service worker usa cache v16.4 e inclui os novos módulos, evitando arquivos antigos após atualização. O mapa no celular abre com a planta enquadrada e travada; a movimentação pode ser habilitada pelo usuário. Testes de acesso real, visualização mobile e políticas remotas ainda são necessários antes da publicação.
+O painel de indicadores apresenta energia/iluminação, água, papel e auditorias; números medidos e estimados são identificados e ausência de dados não pode virar consumo fictício. Os indicadores devem ser calculados apenas com as informações confirmadas, respeitando fonte, amostra e limites da pesquisa.
+
+**Cronograma detalhado:** [Plano de coleta e entrega até 16/12/2026](docs/PLANO-ENTREGA-TCC-16-DEZ-2026.md). O site precisa chegar ao fim do dia 16 com dados coletados, conferidos e exportados; o texto do TCC será finalizado até o fim de janeiro, para revisão em fevereiro e preparação para apresentação prevista em maio.
+
+O cache de desenvolvimento foi atualizado para `campus-auditoria-v16-5-12-escopo-ambiental`. Não houve publicação nem alteração na `main`, que permanece na v16.5.6.
 
 ## Histórico: segurança e sincronização v15
 
