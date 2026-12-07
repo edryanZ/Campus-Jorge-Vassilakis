@@ -407,6 +407,10 @@ function selectLocation(id) {
   renderDetails(item);
 }
 
+function openAuditAction(eventName, mapId) {
+  window.dispatchEvent(new CustomEvent(eventName, { detail: { mapId } }));
+}
+
 function renderDetails(item) {
   const fragment = detailsTemplate.content.cloneNode(true);
   const color = getColor(item);
@@ -432,8 +436,8 @@ function renderDetails(item) {
     fragment.querySelector('.details-audit-actions').hidden = false;
     auditAction.hidden = false;
     historyAction.hidden = false;
-    auditAction.addEventListener('click', () => window.dispatchEvent(new CustomEvent('audit:start', { detail: { mapId: item.id } })));
-    historyAction.addEventListener('click', () => window.dispatchEvent(new CustomEvent('audit:history', { detail: { mapId: item.id } })));
+    auditAction.addEventListener('click', () => openAuditAction('audit:start', item.id));
+    historyAction.addEventListener('click', () => openAuditAction('audit:history', item.id));
   }
 
   detailsPanel.innerHTML = '';
