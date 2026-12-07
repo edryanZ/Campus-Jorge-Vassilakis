@@ -285,3 +285,7 @@ Divergência de `collectionScope` em snapshots do mesmo registro passa a acionar
 
 ## v16.5.16.2 — verificação do fluxo de coleta
 Oito testes de integração com interface, armazenamento e servidor simulados exercitam identificação por mapa, navegação, captura, conclusão, reabertura, compatibilidade legada, falhas e indicadores. Ajuda rápida atualizada para três etapas. A execução em navegador real e Supabase isolado permanece pendente; não houve alteração de produção.
+
+
+## Homologação local — preparação
+Roteiro automatizado para Chromium e regressão Node, com rede externa bloqueada, IndexedDB temporário real e conta fictícia. Execução integral pendente; não houve deploy nem alteração de produção.
