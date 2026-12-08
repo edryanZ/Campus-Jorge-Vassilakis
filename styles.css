@@ -982,3 +982,17 @@ body { display: flex; flex-direction: column; height: 100dvh; }
   .indicator-metrics { gap: 6px; }
   .indicator-metrics > div { padding: 8px; }
 }
+
+/* Resultados descritivos: gráficos nativos, sem dependência de biblioteca externa. */
+.lighting-chart-group { margin-top: 12px; padding: 8px; border: 1px solid #d9e5f0; border-radius: 8px; }
+.lighting-chart-row { display: grid; gap: 3px; margin-top: 6px; }
+.lighting-chart-row progress { width: 100%; height: 12px; accent-color: #17618a; }
+.lighting-table-scroll { overflow-x: auto; max-width: 100%; margin-top: 8px; }
+.lighting-results-table { width: 100%; border-collapse: collapse; white-space: normal; font-size: 12px; }
+.lighting-results-table caption { text-align: left; font-weight: 700; padding: 4px; }
+.lighting-results-table th, .lighting-results-table td { border-bottom: 1px solid #d9e5f0; padding: 8px; text-align: left; }
+.lighting-results-table thead th { background: #eaf2f8; color: #17324e; }
+.lighting-results-table td { font-variant-numeric: tabular-nums; }
+.lighting-results-table tbody th { min-width: 130px; font-weight: 600; }
+.lighting-export-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+#lightingCompletedResults .lighting-export-actions button:disabled { opacity: .5; cursor: not-allowed; }

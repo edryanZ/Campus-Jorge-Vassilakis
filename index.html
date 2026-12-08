@@ -66,8 +66,17 @@
         <p id="lightingResultsStatus" aria-live="polite"></p>
         <button id="lightingResultsRemote" class="indicator-audits" type="button">Consultar resultados sincronizados</button>
         <p><strong>Conjunto avaliado</strong></p><p id="lightingResultsGeneral"></p>
-        <details><summary>Por bloco</summary><p id="lightingResultsBlocks" class="lighting-result-lines"></p></details>
-        <details><summary>Por ambiente</summary><p id="lightingResultsRooms" class="lighting-result-lines"></p></details>
+        <details><summary>Gráficos de participação e funcionamento</summary>
+          <div id="lightingResultsChart"></div>
+          <p>Percentuais descritivos, não classificações de eficiência. Cada barra informa sua base.</p>
+        </details>
+        <details><summary>Por bloco</summary><div id="lightingResultsBlocks" class="lighting-result-lines lighting-table-scroll" tabindex="0"></div></details>
+        <details><summary>Por ambiente</summary><div id="lightingResultsRooms" class="lighting-result-lines lighting-table-scroll" tabindex="0"></div><p>— = não informado. Zero = contagem registrada.</p></details>
+        <div class="lighting-export-actions">
+          <button id="lightingExportRooms" class="indicator-audits" type="button" disabled>Exportar ambientes (CSV)</button>
+          <button id="lightingExportSummary" class="indicator-audits" type="button" disabled>Exportar blocos e conjunto (CSV)</button>
+        </div>
+        <p>Arquivos para análise acadêmica: contagens, fontes e limites do levantamento. Não incluem nomes de auditores, fotos ou observações privadas.</p>
       </details>
       <details id="lightingRationale" class="indicator-rationale">
         <summary>Por que a iluminação foi escolhida?</summary>

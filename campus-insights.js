@@ -48,6 +48,8 @@ const CAMPUS_INSIGHTS = (() => {
   let hasPrivateAccess = false;
   let selectedEnvironmentId = null;
   let resultVersion = 0;
+  let resultSnapshot = null;
+  let resultAccess = null;
   const resultNode = id => document.getElementById(id);
 
   function validCount(value) {
@@ -121,6 +123,7 @@ const CAMPUS_INSIGHTS = (() => {
     let fluorescent = 0;
     let ledRooms = 0;
     let fluorescentRooms = 0;
+    let other = 0, otherRooms = 0, defective = 0, defectiveRooms = 0;
     let ledDenominator = 0;
     let functioning = 0;
     let workingRooms = 0;
@@ -140,6 +143,8 @@ const CAMPUS_INSIGHTS = (() => {
         fluorescentRooms++;
         fluorescent += values.fluorescent;
       }
+      if (values.other !== null) { other += values.other; otherRooms++; }
+      if (values.defective !== null) { defective += values.defective; defectiveRooms++; }
       if (values.working !== null) {
         workingRooms++;
         functioning += values.working;
@@ -148,7 +153,9 @@ const CAMPUS_INSIGHTS = (() => {
     }
 
     return {
-      countedRooms, lamps, led, fluorescent, ledRooms, fluorescentRooms, workingRooms,
+      countedRooms, lamps, led, fluorescent, other, defective, functioning,
+      ledRooms, fluorescentRooms, otherRooms, defectiveRooms, workingRooms,
+      ledDenominator, functioningDenominator,
       ledShare: ledDenominator ? Math.round(led / ledDenominator * 100) : null,
       workingShare: functioningDenominator
         ? Math.round(functioning / functioningDenominator * 100) : null
@@ -195,6 +202,7 @@ const CAMPUS_INSIGHTS = (() => {
       rows.push({ environmentId: id, blockId: env.blockId, blockName: env.blockName,
         name: env.roomNumber ? 'Sala ' + env.roomNumber + ' — ' + env.name : env.name,
         ...value, ledShare: metrics.ledShare, workingShare: metrics.workingShare,
+        completedAt: record.completedAt,
         syncState: record.syncState || 'LOCAL_ONLY' });
       if (!blocks.has(env.blockId)) blocks.set(env.blockId, { name: env.blockName, records: [] });
       blocks.get(env.blockId).records.push(record);
@@ -209,6 +217,144 @@ const CAMPUS_INSIGHTS = (() => {
       pendingRooms: validRecords.filter(record => record.syncState !== 'SYNCED').length };
   }
 
+  const percentLabel = value => value == null ? 'Não calculado' : value + '%';
+  const countLabel = value => value == null ? '—' : String(value);
+  const known = (value, rooms) => rooms ? value : null;
+
+  // CSV compatível com planilhas em português. Células desconhecidas ficam vazias.
+  // Textos iniciados por sinais de fórmulas são neutralizados antes da exportação.
+  function csvCell(value) {
+    if (value == null) return '""';
+    let text = String(value);
+    if (typeof value === 'string' && /^[\s\uFEFF]*[=+\-@]/.test(text)) text = "'" + text;
+    if (typeof value === 'string' && /^[\t\r\n]/.test(text)) text = "'" + text;
+    return '"' + text.replace(/"/g, '""') + '"';
+  }
+
+  function lightingCsv(result, source, limited = false, level = 'rooms') {
+    const metadata = [source, limited ? 'SIM' : 'NAO', result.invalid, result.outsideRegistry,
+      result.pendingRooms, 'Amostra não definida; sem extrapolação para o campus'];
+    const metadataHeaders = ['Fonte','Consulta limitada','Ambientes excluídos por inconsistência',
+      'Registros fora do cadastro','Ambientes com sincronização pendente','Limite metodológico'];
+    let headings, rows;
+    if (level === 'summary') {
+      headings = ['Nível','Bloco','Ambientes com contagem','Total de lâmpadas','LED informado',
+        'Ambientes com LED informado','Denominador LED','LED (%)','Fluorescentes informadas',
+        'Ambientes com fluorescentes informadas','Outras informadas','Ambientes com outras informadas',
+        'Funcionando informadas','Ambientes com funcionamento informado','Denominador funcionamento',
+        'Funcionando (%)','Defeituosas informadas','Ambientes com defeitos informados'];
+      const aggregate = (label, name, r) => [label,name,r.countedRooms,r.lamps,known(r.led,r.ledRooms),
+        r.ledRooms,r.ledDenominator,r.ledShare,known(r.fluorescent,r.fluorescentRooms),
+        r.fluorescentRooms,known(r.other,r.otherRooms),r.otherRooms,known(r.functioning,r.workingRooms),
+        r.workingRooms,r.functioningDenominator,r.workingShare,known(r.defective,r.defectiveRooms),r.defectiveRooms];
+      rows = [aggregate('Conjunto','',result), ...result.byBlock.map(r => aggregate('Bloco',r.name,r))];
+    } else {
+      headings = ['ID ambiente','Bloco','Ambiente','Conclusão (ISO UTC)','Estado de sincronização',
+        'Total','LED','Fluorescentes','Outras','Funcionando','Defeituosas','LED (%)','Funcionando (%)'];
+      rows = result.rows.map(r => [r.environmentId,r.blockName,r.name,r.completedAt,r.syncState,
+        r.total,r.led,r.fluorescent,r.other,r.working,r.defective,r.ledShare,r.workingShare]);
+    }
+    return '\uFEFF' + [[...headings,...metadataHeaders],...rows.map(row=>[...row,...metadata])]
+      .map(row=>row.map(csvCell).join(';')).join('\r\n') + '\r\n';
+  }
+
+  function renderTable(container, headers, rows, label) {
+    if (!document.createElement || !container?.replaceChildren) return;
+    const table = document.createElement('table');
+    table.className = 'lighting-results-table';
+    const caption = document.createElement('caption');
+    caption.textContent = label;
+    table.append(caption);
+    const head = document.createElement('thead'), header = document.createElement('tr');
+    headers.forEach(text => { const th = document.createElement('th'); th.scope = 'col'; th.textContent = text; header.append(th); });
+    head.append(header);
+    table.append(head);
+    const body = document.createElement('tbody');
+    rows.forEach(values => {
+      const row = document.createElement('tr');
+      values.forEach((value, index) => {
+        const cell = document.createElement(index === 0 ? 'th' : 'td');
+        if (index === 0) cell.scope = 'row';
+        cell.textContent = countLabel(value);
+        row.append(cell);
+      });
+      body.append(row);
+    });
+    table.append(body);
+    if (rows.length) container.replaceChildren(table);
+  }
+
+  function renderChart(container, result) {
+    if (!container) return;
+    container.textContent = '';
+    if (!document.createElement || !container.replaceChildren || !result.countedRooms) return;
+    const groups = [{ name: 'Conjunto avaliado', ...result }, ...result.byBlock];
+    for (const item of groups) {
+      const group = document.createElement('div');
+      group.className = 'lighting-chart-group';
+      const heading = document.createElement('strong');
+      heading.textContent = item.name;
+      group.append(heading);
+      for (const [name, value, rooms, denominator] of [
+        ['LED',item.ledShare,item.ledRooms,item.ledDenominator],
+        ['Funcionando',item.workingShare,item.workingRooms,item.functioningDenominator]
+      ]) {
+        const row = document.createElement('div');
+        row.className = 'lighting-chart-row';
+        const label = document.createElement('span');
+        label.textContent = name + ': ' + percentLabel(value) + ' (' + rooms + ' ambiente(s); ' + denominator + ' lâmpada(s) na base)';
+        row.append(label);
+        if (value !== null) {
+          const progress = document.createElement('progress');
+          progress.max = 100; progress.value = value;
+          progress.setAttribute('aria-label', item.name + ' — ' + name + ': ' + percentLabel(value));
+          row.append(progress);
+        }
+        group.append(row);
+      }
+      container.append(group);
+    }
+  }
+
+  function setExportEnabled(enabled) {
+    for (const id of ['lightingExportRooms','lightingExportSummary']) {
+      const button = resultNode(id);
+      if (button) button.disabled = !enabled;
+    }
+  }
+
+  async function exportLighting(level) {
+    const snapshot = resultSnapshot;
+    const permission = resultAccess;
+    if (!snapshot?.result.countedRooms || !permission || !hasPrivateAccess || currentTopic !== 'lighting') return;
+    try {
+      const user = await AUDIT_REMOTE.sessionUser();
+      const access = await AUDIT_REMOTE.getAccess({ forceRefresh: true });
+      const confirmedUser = await AUDIT_REMOTE.sessionUser();
+      if (snapshot !== resultSnapshot || permission !== resultAccess || !hasPrivateAccess ||
+          currentTopic !== 'lighting') return;
+      if (!access?.canAudit || user?.id !== permission.userId || confirmedUser?.id !== permission.userId ||
+          (permission.admin && !access.admin)) {
+        clear();
+        return;
+      }
+      const csv = lightingCsv(snapshot.result, snapshot.source, snapshot.limited, level);
+      const url = URL.createObjectURL(new Blob([csv], {type:'text/csv;charset=utf-8'}));
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = 'cjv-iluminacao-' + (level === 'summary' ? 'blocos-e-conjunto' : 'ambientes') +
+        '-' + (snapshot.source.startsWith('Servidor ·') ? 'servidor' : 'local') + '-' + new Date().toISOString().slice(0,10) + '.csv';
+      document.body.append(anchor);
+      try { anchor.click(); } finally {
+        anchor.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+    } catch (error) {
+      if (snapshot === resultSnapshot && hasPrivateAccess)
+        window.alert('Não foi possível confirmar a autorização ou preparar o arquivo. Tente novamente.');
+    }
+  }
+
   function renderCompleted(records, source, limited = false) {
     const status = resultNode('lightingResultsStatus');
     const general = resultNode('lightingResultsGeneral');
@@ -216,7 +362,9 @@ const CAMPUS_INSIGHTS = (() => {
     const rooms = resultNode('lightingResultsRooms');
     if (!status || !general || !blocks || !rooms) return;
     const result = completedLighting(records, AUDIT_DATA.environments || []);
-    const percent = value => value === null ? 'não calculado' : value + '%';
+    resultSnapshot = { result, source, limited };
+    setExportEnabled(Boolean(result.countedRooms));
+    const percent = percentLabel;
     status.textContent = source + (limited ? ' · Consulta limitada a 1.000 registros; resultado parcial.' : '') +
       ' · ' + result.pendingRooms + ' ambiente(s) sem confirmação de sincronização' +
       ' · ' + result.invalid + ' ambiente(s) excluído(s) por contagem ausente ou incoerente' +
@@ -229,13 +377,22 @@ const CAMPUS_INSIGHTS = (() => {
     rooms.textContent = result.rows.map(room => room.blockName + ' / ' + room.name + ': ' +
       room.total + ' lâmpada(s) · LED: ' + percent(room.ledShare) + ' · Funcionando: ' + percent(room.workingShare) +
       (room.syncState === 'SYNCED' ? '' : ' · não sincronizada')).join('\n') || 'Sem resultados por ambiente.';
+    renderChart(resultNode('lightingResultsChart'), result);
+    renderTable(blocks, ['Bloco','Ambientes','Lâmpadas','LED (informadas)','LED (%)','Funcionando (%)'],
+      result.byBlock.map(b => [b.name,b.countedRooms,b.lamps,known(b.led,b.ledRooms),percent(b.ledShare),percent(b.workingShare)]), 'Resultados por bloco');
+    renderTable(rooms, ['Ambiente','Total','LED','Fluorescentes','Outras','Funcionando','Defeituosas','Sincronização'],
+      result.rows.map(r => [r.blockName + ' / ' + r.name,r.total,r.led,r.fluorescent,r.other,r.working,r.defective,
+        r.syncState === 'SYNCED' ? 'Confirmada' : 'Pendente']), 'Contagens por ambiente');
   }
 
   function resetCompleted() {
     ++resultVersion;
+    resultSnapshot = null;
+    resultAccess = null;
+    setExportEnabled(false);
     const panel = resultNode('lightingCompletedResults');
     if (panel) { panel.hidden = true; panel.open = false; }
-    for (const id of ['lightingResultsStatus','lightingResultsGeneral','lightingResultsBlocks','lightingResultsRooms']) {
+    for (const id of ['lightingResultsStatus','lightingResultsGeneral','lightingResultsChart','lightingResultsBlocks','lightingResultsRooms']) {
       const node = resultNode(id); if (node) node.textContent = '';
     }
     const button = resultNode('lightingResultsRemote');
@@ -247,6 +404,8 @@ const CAMPUS_INSIGHTS = (() => {
     const button = resultNode('lightingResultsRemote');
     if (!hasPrivateAccess || !button) return;
     button.disabled = true;
+    resultSnapshot = null;
+    setExportEnabled(false);
     resultNode('lightingResultsStatus').textContent = 'Consultando registros concluídos e sincronizados...';
     try {
       const result = await AUDIT_REMOTE.listCompletedLighting();
@@ -334,6 +493,7 @@ const CAMPUS_INSIGHTS = (() => {
         (access.admin || record.ownerId === user.id)
       );
       hasPrivateAccess = true;
+      resultAccess = { userId: user.id, admin: Boolean(access.admin) };
       const results = resultNode('lightingCompletedResults');
       if (results) results.hidden = currentTopic !== 'lighting';
       renderCompleted(authorizedRecords, 'Registros locais concluídos da conta autorizada');
@@ -371,11 +531,13 @@ const CAMPUS_INSIGHTS = (() => {
     updateRoom();
   });
   resultNode('lightingResultsRemote')?.addEventListener?.('click', loadCompletedFromServer);
+  resultNode('lightingExportRooms')?.addEventListener?.('click', () => exportLighting('rooms'));
+  resultNode('lightingExportSummary')?.addEventListener?.('click', () => exportLighting('summary'));
   window.addEventListener('audit:access-updated', refresh);
   window.addEventListener('audit:local-updated', refresh);
   window.addEventListener('focus', refresh);
 
-  return Object.freeze({ summarize, summarizeLighting, completedLighting, refresh, clear, showTopic, reading });
+  return Object.freeze({ summarize, summarizeLighting, completedLighting, lightingCsv, refresh, clear, showTopic, reading });
 })();
 
 globalThis.CAMPUS_INSIGHTS = CAMPUS_INSIGHTS;
