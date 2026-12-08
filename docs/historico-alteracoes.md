@@ -289,3 +289,7 @@ Oito testes de integração com interface, armazenamento e servidor simulados ex
 
 ## Homologação local — preparação
 Roteiro automatizado para Chromium e regressão Node, com rede externa bloqueada, IndexedDB temporário real e conta fictícia. Execução integral pendente; não houve deploy nem alteração de produção.
+
+
+## v16.5.17 — consolidação de iluminação
+A prévia local permanece distinta dos resultados concluídos. A seção privada apresenta a última coleta concluída de cada ambiente cadastrado, exclui conflitos e contagens incoerentes, indica pendências de sincronização e agrupa por ambiente, bloco e conjunto. Percentuais ponderados usam somente ambientes com o respectivo numerador informado. A consulta remota explícita é somente leitura, restrita por RLS, conta e estado COMPLETED/sync_complete, sem combinar dados locais e remotos. Limite de 1.000 registros sinalizado. Ausência de amostra aprovada impede calcular cobertura percentual do campus. Sem alterações de banco, produção ou mapa. Teste real do servidor e navegador pendentes.

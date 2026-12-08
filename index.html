@@ -61,6 +61,14 @@
         <div><span>Ambientes com contagem</span><strong id="indicatorCoverage">Nenhum neste dispositivo</strong></div>
       </div>
       <p id="indicatorNotice" class="indicator-notice">Esta visualização usa apenas registros locais da conta autorizada. Não representa, por si só, um indicador consolidado de todo o campus.</p>
+      <details id="lightingCompletedResults" class="indicator-rationale" hidden>
+        <summary>Resultados concluídos de iluminação</summary>
+        <p id="lightingResultsStatus" aria-live="polite"></p>
+        <button id="lightingResultsRemote" class="indicator-audits" type="button">Consultar resultados sincronizados</button>
+        <p><strong>Conjunto avaliado</strong></p><p id="lightingResultsGeneral"></p>
+        <details><summary>Por bloco</summary><p id="lightingResultsBlocks" class="lighting-result-lines"></p></details>
+        <details><summary>Por ambiente</summary><p id="lightingResultsRooms" class="lighting-result-lines"></p></details>
+      </details>
       <details id="lightingRationale" class="indicator-rationale">
         <summary>Por que a iluminação foi escolhida?</summary>
         <p>A contagem de lâmpadas pode ser realizada por ambiente, com resultados verificáveis e comparáveis. Ela permite observar a presença de LED e fluorescentes e registrar falhas de funcionamento, oferecendo dados para o planejamento de melhorias sem exigir o inventário completo de cada sala.</p>

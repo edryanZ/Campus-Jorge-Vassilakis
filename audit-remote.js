@@ -751,6 +751,37 @@ const AUDIT_REMOTE = (() => {
       partialFailures, limited: (published.data?.length || 0) === 1000 || privateCount === 1000 };
   }
 
+  // Resultado quantitativo privado, somente leitura e sem textos pessoais.
+  async function listCompletedLighting() {
+    if (!client || !navigator.onLine) throw Error('Conecte-se para consultar os resultados sincronizados.');
+    const user = await sessionUser();
+    const access = user && await getAccess({ forceRefresh: true });
+    if (!access?.canAudit || access.offline) throw Error('Conta autorizada necessária.');
+    let query = client.from('audits')
+      .select('id,environment_id,owner_id,status,completed_at,updated_at,server_revision,sync_complete,lighting:private_payload->data->lighting')
+      .eq('status', 'COMPLETED').eq('sync_complete', true);
+    if (!access.admin) query = query.eq('owner_id', user.id);
+    const result = await queryWithDeadline(query.order('completed_at', { ascending: false })
+      .order('id', { ascending: true }).limit(1000), 'Consulta de iluminação concluída');
+    const current = await sessionUser();
+    const confirmed = current?.id === user.id && await getAccess({ forceRefresh: true });
+    if (!confirmed?.canAudit || confirmed.offline || (access.admin && !confirmed.admin))
+      throw Error('A sessão ou a autorização mudou durante a consulta.');
+    const rows = result.data || [];
+    const fields = ['total', 'led', 'fluorescent', 'other', 'working', 'defective'];
+    return {
+      limited: rows.length >= 1000,
+      items: rows.filter(row => row.status === 'COMPLETED' && row.sync_complete === true &&
+        (confirmed.admin || row.owner_id === user.id)).map(row => ({
+        auditId: row.id, environmentId: row.environment_id, ownerId: row.owner_id,
+        status: row.status, completedAt: row.completed_at, updatedAt: row.updated_at,
+        serverRevision: row.server_revision, syncState: 'SYNCED',
+        data: { lighting: Object.fromEntries(fields.filter(key => row.lighting?.[key] !== undefined)
+          .map(key => [key, row.lighting[key]])) }
+      }))
+    };
+  }
+
   // Histórico privado: consulta somente leitura e limitada ao ambiente.
   // A segurança dos registros permanece a cargo do RLS do Supabase.
   async function listPrivateHistory(environmentId) {
@@ -892,7 +923,7 @@ const AUDIT_REMOTE = (() => {
   return Object.freeze({
     configured, client, sessionUser, ownerKey, signIn, signOut, requestAccount, getAccess, approveLegacyAdoption, listAccessRequests, reviewAccessRequest, setPublication, getPublishedAudit, onAuthStateChange,
     findRemoteActive, listActiveOccupancy, requestAuditParticipation, listMyParticipation, listAuditParticipationRequests, reviewAuditParticipation, getSharedAudit, resumeOrCreateActive, syncAudit, scheduleSync, flushSync, syncPending,
-    pullRemote, recoverMissingEvidence, listPublic, listAccessibleAudits, listPrivateHistory, getPrivateHistoryRecord, preserveConflict
+    pullRemote, recoverMissingEvidence, listPublic, listAccessibleAudits, listCompletedLighting, listPrivateHistory, getPrivateHistoryRecord, preserveConflict
   });
 })();
 

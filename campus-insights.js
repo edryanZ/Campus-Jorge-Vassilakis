@@ -47,6 +47,8 @@ const CAMPUS_INSIGHTS = (() => {
   let authorizedRecords = [];
   let hasPrivateAccess = false;
   let selectedEnvironmentId = null;
+  let resultVersion = 0;
+  const resultNode = id => document.getElementById(id);
 
   function validCount(value) {
     if (typeof value === 'number') return Number.isSafeInteger(value) && value >= 0 ? value : null;
@@ -121,6 +123,7 @@ const CAMPUS_INSIGHTS = (() => {
     let fluorescentRooms = 0;
     let ledDenominator = 0;
     let functioning = 0;
+    let workingRooms = 0;
     let functioningDenominator = 0;
 
     for (const record of latestRecords(records).values()) {
@@ -138,17 +141,123 @@ const CAMPUS_INSIGHTS = (() => {
         fluorescent += values.fluorescent;
       }
       if (values.working !== null) {
+        workingRooms++;
         functioning += values.working;
         functioningDenominator += values.total;
       }
     }
 
     return {
-      countedRooms, lamps, led, fluorescent, ledRooms, fluorescentRooms,
+      countedRooms, lamps, led, fluorescent, ledRooms, fluorescentRooms, workingRooms,
       ledShare: ledDenominator ? Math.round(led / ledDenominator * 100) : null,
       workingShare: functioningDenominator
         ? Math.round(functioning / functioningDenominator * 100) : null
     };
+  }
+
+  // Consolidação separada da prévia: somente a última coleta concluída de cada ambiente.
+  // Uma versão concluída inválida não faz o sistema voltar silenciosamente a uma anterior.
+  function completedLighting(records = [], environments = []) {
+    const registry = new Map(environments.map(env => [env.environmentId, env]));
+    const latest = new Map();
+    let outsideRegistry = 0;
+    for (const record of records) {
+      if (record?.status !== 'COMPLETED' || !record.environmentId || !record.completedAt ||
+          !Number.isFinite(Date.parse(record.completedAt)) ||
+          record.syncState === 'CONFLICT' || record.conflictOf || record.conflictArchived ||
+          record.localConcurrentConflict || record.restoreReviewRequired || record.publicOnly) continue;
+      if (!registry.has(record.environmentId)) { outsideRegistry++; continue; }
+      const previous = latest.get(record.environmentId);
+      const time = Date.parse(record.completedAt);
+      const previousTime = previous ? Date.parse(previous.completedAt) : -Infinity;
+      if (!previous || time > previousTime ||
+          (time === previousTime && (Number(record.serverRevision || 0) > Number(previous.serverRevision || 0) ||
+           (Number(record.serverRevision || 0) === Number(previous.serverRevision || 0) &&
+            String(record.auditId || '') > String(previous.auditId || '')))))
+        latest.set(record.environmentId, record);
+    }
+    const rows = [], blocks = new Map();
+    let invalid = 0;
+    const validRecords = [];
+    for (const [id, record] of latest) {
+      const raw = record.data?.lighting || {};
+      const value = reading(raw);
+      const keys = ['total','led','fluorescent','other','working','defective'];
+      const invalidCount = keys.some(key => raw[key] !== undefined && raw[key] !== null &&
+        String(raw[key]).trim() !== '' && validCount(raw[key]) === null);
+      if (!value || invalidCount ||
+          ([value.led,value.fluorescent,value.other].every(n => n !== null) &&
+           value.led + value.fluorescent + value.other !== value.total) ||
+          (value.working !== null && value.defective !== null &&
+           value.working + value.defective !== value.total)) { invalid++; continue; }
+      const env = registry.get(id);
+      const metrics = summarizeLighting([record]);
+      rows.push({ environmentId: id, blockId: env.blockId, blockName: env.blockName,
+        name: env.roomNumber ? 'Sala ' + env.roomNumber + ' — ' + env.name : env.name,
+        ...value, ledShare: metrics.ledShare, workingShare: metrics.workingShare,
+        syncState: record.syncState || 'LOCAL_ONLY' });
+      if (!blocks.has(env.blockId)) blocks.set(env.blockId, { name: env.blockName, records: [] });
+      blocks.get(env.blockId).records.push(record);
+      validRecords.push(record);
+    }
+    const byBlock = [...blocks.entries()].map(([blockId, block]) =>
+      ({ blockId, name: block.name, ...summarizeLighting(block.records) }))
+      .sort((a,b) => String(a.name).localeCompare(String(b.name), 'pt-BR', { numeric: true }));
+    rows.sort((a,b) => (String(a.blockName) + ' ' + String(a.name))
+      .localeCompare(String(b.blockName) + ' ' + String(b.name), 'pt-BR', { numeric: true }));
+    return { ...summarizeLighting(validRecords), rows, byBlock, invalid, outsideRegistry,
+      pendingRooms: validRecords.filter(record => record.syncState !== 'SYNCED').length };
+  }
+
+  function renderCompleted(records, source, limited = false) {
+    const status = resultNode('lightingResultsStatus');
+    const general = resultNode('lightingResultsGeneral');
+    const blocks = resultNode('lightingResultsBlocks');
+    const rooms = resultNode('lightingResultsRooms');
+    if (!status || !general || !blocks || !rooms) return;
+    const result = completedLighting(records, AUDIT_DATA.environments || []);
+    const percent = value => value === null ? 'não calculado' : value + '%';
+    status.textContent = source + (limited ? ' · Consulta limitada a 1.000 registros; resultado parcial.' : '') +
+      ' · ' + result.pendingRooms + ' ambiente(s) sem confirmação de sincronização' +
+      ' · ' + result.invalid + ' ambiente(s) excluído(s) por contagem ausente ou incoerente' +
+      ' · ' + result.outsideRegistry + ' registro(s) fora do cadastro atual. A cobertura da amostra ainda não foi definida.';
+    const line = item => item.countedRooms + ' ambiente(s) · ' + item.lamps + ' lâmpada(s) · LED: ' +
+      percent(item.ledShare) + ' (' + item.ledRooms + ' ambiente(s) com LED informado) · Funcionando: ' +
+      percent(item.workingShare) + ' (' + item.workingRooms + ' ambiente(s) com funcionamento informado)';
+    general.textContent = result.countedRooms ? line(result) : 'Nenhuma coleta concluída com contagem válida nesta fonte.';
+    blocks.textContent = result.byBlock.map(block => block.name + ': ' + line(block)).join('\n') || 'Sem resultados por bloco.';
+    rooms.textContent = result.rows.map(room => room.blockName + ' / ' + room.name + ': ' +
+      room.total + ' lâmpada(s) · LED: ' + percent(room.ledShare) + ' · Funcionando: ' + percent(room.workingShare) +
+      (room.syncState === 'SYNCED' ? '' : ' · não sincronizada')).join('\n') || 'Sem resultados por ambiente.';
+  }
+
+  function resetCompleted() {
+    ++resultVersion;
+    const panel = resultNode('lightingCompletedResults');
+    if (panel) { panel.hidden = true; panel.open = false; }
+    for (const id of ['lightingResultsStatus','lightingResultsGeneral','lightingResultsBlocks','lightingResultsRooms']) {
+      const node = resultNode(id); if (node) node.textContent = '';
+    }
+    const button = resultNode('lightingResultsRemote');
+    if (button) button.disabled = false;
+  }
+
+  async function loadCompletedFromServer() {
+    const version = ++resultVersion;
+    const button = resultNode('lightingResultsRemote');
+    if (!hasPrivateAccess || !button) return;
+    button.disabled = true;
+    resultNode('lightingResultsStatus').textContent = 'Consultando registros concluídos e sincronizados...';
+    try {
+      const result = await AUDIT_REMOTE.listCompletedLighting();
+      if (version !== resultVersion || !hasPrivateAccess) return;
+      renderCompleted(result.items, 'Servidor · registros concluídos e sincronizados da conta autorizada', result.limited);
+    } catch (error) {
+      if (version !== resultVersion || !hasPrivateAccess) return;
+      renderCompleted(authorizedRecords, 'Servidor indisponível; exibindo somente registros locais concluídos');
+    } finally {
+      if (version === resultVersion) button.disabled = false;
+    }
   }
 
   function showTopic(topic) {
@@ -158,6 +267,8 @@ const CAMPUS_INSIGHTS = (() => {
     display.description.textContent = topics[topic].description;
     display.metrics.hidden = topic !== 'lighting';
     display.rationale.hidden = topic !== 'lighting';
+    const results = resultNode('lightingCompletedResults');
+    if (results) results.hidden = topic !== 'lighting' || !hasPrivateAccess;
     display.notice.textContent = topic === 'lighting'
       ? 'Prévia restrita aos registros locais da conta autorizada. Não representa uma avaliação consolidada do campus; coletas não concluídas ainda precisam de revisão.'
       : 'Esta categoria está reservada para expansão do protótipo. Nenhum índice ou medição é atribuído automaticamente.';
@@ -199,6 +310,7 @@ const CAMPUS_INSIGHTS = (() => {
   function clear() {
     authorizedRecords = [];
     hasPrivateAccess = false;
+    resetCompleted();
     display.energy.textContent = 'Sem registros locais';
     display.audits.textContent = 'Consultar registros';
     display.ledShare.textContent = 'Não calculada';
@@ -222,6 +334,9 @@ const CAMPUS_INSIGHTS = (() => {
         (access.admin || record.ownerId === user.id)
       );
       hasPrivateAccess = true;
+      const results = resultNode('lightingCompletedResults');
+      if (results) results.hidden = currentTopic !== 'lighting';
+      renderCompleted(authorizedRecords, 'Registros locais concluídos da conta autorizada');
       const summary = summarize(authorizedRecords);
       const lighting = summarizeLighting(authorizedRecords);
 
@@ -255,11 +370,12 @@ const CAMPUS_INSIGHTS = (() => {
       ?.environmentId || null;
     updateRoom();
   });
+  resultNode('lightingResultsRemote')?.addEventListener?.('click', loadCompletedFromServer);
   window.addEventListener('audit:access-updated', refresh);
   window.addEventListener('audit:local-updated', refresh);
   window.addEventListener('focus', refresh);
 
-  return Object.freeze({ summarize, summarizeLighting, refresh, clear, showTopic, reading });
+  return Object.freeze({ summarize, summarizeLighting, completedLighting, refresh, clear, showTopic, reading });
 })();
 
 globalThis.CAMPUS_INSIGHTS = CAMPUS_INSIGHTS;

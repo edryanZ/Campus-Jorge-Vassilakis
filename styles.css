@@ -735,6 +735,10 @@ body { display: flex; flex-direction: column; height: 100dvh; }
 }
 .indicator-rationale summary { cursor: pointer; font-weight: 700; }
 .indicator-rationale p { margin: 7px 0 0; }
+#lightingCompletedResults[hidden] { display: none !important; }
+#lightingCompletedResults .indicator-audits { margin: 8px 0; max-width: 100%; }
+#lightingCompletedResults details { margin-top: 8px; }
+.lighting-result-lines { white-space: pre-line; overflow-wrap: anywhere; }
 .indicator-rationale a { color: #125587; text-decoration: underline; }
 .room-lighting-summary {
   margin: 12px 0;

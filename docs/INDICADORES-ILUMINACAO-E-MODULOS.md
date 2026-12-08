@@ -55,3 +55,7 @@ Nenhum dado real foi preenchido nesta alteração. A `main` e o banco de produç
 
 ## v16.5.16 — coleta rápida de iluminação
 Novas coletas usam identificação, iluminação e revisão (`collectionScope: lighting`). Rascunhos antigos e retificações de auditorias completas mantêm as nove etapas e respostas; retificações de coletas de iluminação mantêm o escopo específico. Total contado e revisão obrigatórios; contagens desconhecidas ficam em branco com justificativa; fotografia e conclusão textual opcionais. Não exige climatização, equipamentos, água, resíduos ou infraestrutura. Sem alterações de mapa, IDs, RLS, tabelas, publicação automática ou mecanismo de sincronização. Homologação em navegador, Android e servidor pendente.
+
+
+## v16.5.17 — consolidação de iluminação
+A prévia local permanece distinta dos resultados concluídos. A seção privada apresenta a última coleta concluída de cada ambiente cadastrado, exclui conflitos e contagens incoerentes, indica pendências de sincronização e agrupa por ambiente, bloco e conjunto. Percentuais ponderados usam somente ambientes com o respectivo numerador informado. A consulta remota explícita é somente leitura, restrita por RLS, conta e estado COMPLETED/sync_complete, sem combinar dados locais e remotos. Limite de 1.000 registros sinalizado. Ausência de amostra aprovada impede calcular cobertura percentual do campus. Sem alterações de banco, produção ou mapa. Teste real do servidor e navegador pendentes.
