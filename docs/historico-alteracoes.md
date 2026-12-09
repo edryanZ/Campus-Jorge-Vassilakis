@@ -301,3 +301,7 @@ Resultados concluídos passam a ter gráficos nativos de participação LED e fu
 
 ## v16.5.19 — controle da amostra do TCC
 Plano metodológico explícito: demais ambientes identificados + uma sala de aula representativa por bloco quando houver salas repetitivas. O sistema não escolhe automaticamente o representante. Enquanto houver grupos a definir, a amostra permanece em rascunho e o percentual de cobertura não é calculado. Cadastros com identificação pendente ficam fora do denominador. A tela privada mostra selecionados pelo critério, avaliados e pendentes usando apenas coletas concluídas válidas. Sem seleção fictícia, alteração de mapa, banco, produção ou GitHub Actions.
+
+
+## v16.5.20 — amostra operacional fechada
+Para encerrar o fluxo de coleta, foi adotado um critério operacional reproduzível para as salas de aula repetitivas: **a primeira sala cadastrada em ordem numérica de cada bloco**. Assim, os representantes ficam definidos como Sala 2 (Bloco A), Sala 12 (Bloco C) e Sala 18 (Bloco D). Os demais ambientes identificados permanecem incluídos conforme a regra já registrada. Ambientes com identificação pendente continuam fora do denominador. Com todos os grupos representativos resolvidos, o sistema libera a cobertura da amostra (avaliados concluídos válidos / ambientes selecionados), sem chamar esse percentual de cobertura do campus inteiro.

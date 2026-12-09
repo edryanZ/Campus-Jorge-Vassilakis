@@ -386,8 +386,8 @@ const CAMPUS_INSIGHTS = (() => {
     if (!progress) { status.textContent = 'Plano de amostragem indisponível.'; return; }
     const { plan } = progress;
     status.textContent = plan.validated
-      ? 'Amostra validada para cálculo de cobertura.'
-      : 'Rascunho metodológico: a cobertura percentual permanece bloqueada até definir e validar as salas representativas.';
+      ? 'Amostra operacional definida. A cobertura considera somente os ambientes selecionados por este critério.'
+      : 'Amostra incompleta: a cobertura percentual permanece bloqueada.';
     summary.textContent =
       'Incluídos pelo critério: ' + plan.fixed.length +
       ' · representantes definidos: ' + plan.representativeGroups.filter(group => group.selected).length +
@@ -395,7 +395,7 @@ const CAMPUS_INSIGHTS = (() => {
       ' · ambientes selecionados até agora: ' + progress.selectedTotal +
       ' · avaliados entre os selecionados: ' + progress.completedSelected +
       ' · pendentes entre os selecionados: ' + progress.pendingSelected +
-      (progress.coverage === null ? ' · cobertura: não calculada' : ' · cobertura: ' + progress.coverage + '%') +
+      (progress.coverage === null ? ' · cobertura: não calculada' : ' · cobertura da amostra: ' + progress.coverage + '%') +
       ' · cadastros com identificação pendente: ' + plan.pendingIdentification.length + '.';
     groupsNode.textContent = plan.representativeGroups.map(group => {
       const candidates = group.candidates.map(item =>
@@ -403,7 +403,7 @@ const CAMPUS_INSIGHTS = (() => {
       return group.blockName + ': ' + (group.selected
         ? 'representante definido: ' + (group.selected.roomNumber ? 'Sala ' + group.selected.roomNumber + ' — ' : '') +
           group.selected.name + (group.completed ? ' · avaliado' : ' · pendente')
-        : 'representante a definir entre: ' + candidates);
+        : 'representante não definido; candidatos: ' + candidates);
     }).join('\\n') || 'Nenhum grupo de salas repetitivas identificado.';
     renderTable(tableNode, ['Ambiente','Papel na amostra','Situação'],
       progress.fixedRows.map(row => [
@@ -426,7 +426,7 @@ const CAMPUS_INSIGHTS = (() => {
     status.textContent = source + (limited ? ' · Consulta limitada a 1.000 registros; resultado parcial.' : '') +
       ' · ' + result.pendingRooms + ' ambiente(s) sem confirmação de sincronização' +
       ' · ' + result.invalid + ' ambiente(s) excluído(s) por contagem ausente ou incoerente' +
-      ' · ' + result.outsideRegistry + ' registro(s) fora do cadastro atual. A cobertura da amostra ainda não foi definida.';
+      ' · ' + result.outsideRegistry + ' registro(s) fora do cadastro atual.';
     const line = item => item.countedRooms + ' ambiente(s) · ' + item.lamps + ' lâmpada(s) · LED: ' +
       percent(item.ledShare) + ' (' + item.ledRooms + ' ambiente(s) com LED informado) · Funcionando: ' +
       percent(item.workingShare) + ' (' + item.workingRooms + ' ambiente(s) com funcionamento informado)';
@@ -570,9 +570,11 @@ const CAMPUS_INSIGHTS = (() => {
         ? 'Não calculada' : lighting.ledShare + '% (prévia local)';
       display.workingShare.textContent = lighting.workingShare === null
         ? 'Não calculado' : lighting.workingShare + '% (prévia local)';
-      display.coverage.textContent = lighting.countedRooms
-        ? lighting.countedRooms + ' ambiente(s) com total informado'
-        : 'Nenhum neste dispositivo';
+      const completedLocal = completedLighting(authorizedRecords, AUDIT_DATA.environments || []);
+      const sample = sampleProgress(completedLocal);
+      display.coverage.textContent = sample?.coverage === null || sample?.coverage === undefined
+        ? 'Não calculada'
+        : sample.coverage + '% · ' + sample.completedSelected + '/' + sample.selectedTotal + ' ambiente(s)';
       updateRoom();
     } catch (error) {
       if (requestVersion !== refreshVersion) return;

@@ -18,6 +18,7 @@ O script sobe servidor somente em 127.0.0.1, usa contextos temporários, bloquei
 - Revisar visualmente a navegação, o mapa e os campos em Android físico.
 - Verificar, com banco isolado e contas de teste autorizadas, criação, retomada, envio, histórico, privacidade e fotografia.
 - Conferir backup e amostra antes de publicar em produção.
+- Amostra operacional fechada em 09/12/2026: Sala 2 (A), Sala 12 (C) e Sala 18 (D) representam os grupos de salas de aula repetitivas.
 - Confirmar explicitamente a publicação; não misturar os registros fictícios com os dados da pesquisa.
 
 **Estado em 07/12/2026:** roteiro executável preparado; execução integral na versão real pendente devido à indisponibilidade de transferência do repositório ao ambiente local. Não equivale a homologação concluída.
