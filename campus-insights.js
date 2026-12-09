@@ -51,6 +51,7 @@ const CAMPUS_INSIGHTS = (() => {
   let resultSnapshot = null;
   let resultAccess = null;
   const resultNode = id => document.getElementById(id);
+  const samplePlan = () => globalThis.CJV_SAMPLE_PLAN?.build?.(AUDIT_DATA.environments || []) || null;
 
   function validCount(value) {
     if (typeof value === 'number') return Number.isSafeInteger(value) && value >= 0 ? value : null;
@@ -355,6 +356,63 @@ const CAMPUS_INSIGHTS = (() => {
     }
   }
 
+
+  function sampleProgress(result) {
+    const plan = samplePlan();
+    if (!plan) return null;
+    const completed = new Set((result?.rows || []).map(row => row.environmentId));
+    const fixedRows = plan.fixed.map(environment => ({
+      environment, role: 'Incluído pelo critério', completed: completed.has(environment.environmentId)
+    }));
+    const groups = plan.representativeGroups.map(group => ({
+      ...group, completed: group.selected ? completed.has(group.selected.environmentId) : false
+    }));
+    const selectedTotal = plan.selected.length;
+    const completedSelected = plan.selected.filter(environment => completed.has(environment.environmentId)).length;
+    return {
+      plan, fixedRows, groups, selectedTotal, completedSelected,
+      pendingSelected: Math.max(0, selectedTotal - completedSelected),
+      coverage: plan.validated && selectedTotal ? Math.round(completedSelected / selectedTotal * 100) : null
+    };
+  }
+
+  function renderSample(result) {
+    const status = resultNode('lightingSampleStatus');
+    const summary = resultNode('lightingSampleSummary');
+    const groupsNode = resultNode('lightingSampleGroups');
+    const tableNode = resultNode('lightingSampleTable');
+    if (!status || !summary || !groupsNode || !tableNode) return;
+    const progress = sampleProgress(result);
+    if (!progress) { status.textContent = 'Plano de amostragem indisponível.'; return; }
+    const { plan } = progress;
+    status.textContent = plan.validated
+      ? 'Amostra validada para cálculo de cobertura.'
+      : 'Rascunho metodológico: a cobertura percentual permanece bloqueada até definir e validar as salas representativas.';
+    summary.textContent =
+      'Incluídos pelo critério: ' + plan.fixed.length +
+      ' · representantes definidos: ' + plan.representativeGroups.filter(group => group.selected).length +
+      '/' + plan.representativeGroups.length +
+      ' · ambientes selecionados até agora: ' + progress.selectedTotal +
+      ' · avaliados entre os selecionados: ' + progress.completedSelected +
+      ' · pendentes entre os selecionados: ' + progress.pendingSelected +
+      (progress.coverage === null ? ' · cobertura: não calculada' : ' · cobertura: ' + progress.coverage + '%') +
+      ' · cadastros com identificação pendente: ' + plan.pendingIdentification.length + '.';
+    groupsNode.textContent = plan.representativeGroups.map(group => {
+      const candidates = group.candidates.map(item =>
+        (item.roomNumber ? 'Sala ' + item.roomNumber + ' — ' : '') + item.name).join(', ');
+      return group.blockName + ': ' + (group.selected
+        ? 'representante definido: ' + (group.selected.roomNumber ? 'Sala ' + group.selected.roomNumber + ' — ' : '') +
+          group.selected.name + (group.completed ? ' · avaliado' : ' · pendente')
+        : 'representante a definir entre: ' + candidates);
+    }).join('\\n') || 'Nenhum grupo de salas repetitivas identificado.';
+    renderTable(tableNode, ['Ambiente','Papel na amostra','Situação'],
+      progress.fixedRows.map(row => [
+        row.environment.blockName + ' / ' +
+          (row.environment.roomNumber ? 'Sala ' + row.environment.roomNumber + ' — ' : '') + row.environment.name,
+        row.role, row.completed ? 'Avaliado' : 'Pendente'
+      ]), 'Ambientes incluídos pelo critério');
+  }
+
   function renderCompleted(records, source, limited = false) {
     const status = resultNode('lightingResultsStatus');
     const general = resultNode('lightingResultsGeneral');
@@ -378,6 +436,7 @@ const CAMPUS_INSIGHTS = (() => {
       room.total + ' lâmpada(s) · LED: ' + percent(room.ledShare) + ' · Funcionando: ' + percent(room.workingShare) +
       (room.syncState === 'SYNCED' ? '' : ' · não sincronizada')).join('\n') || 'Sem resultados por ambiente.';
     renderChart(resultNode('lightingResultsChart'), result);
+    renderSample(result);
     renderTable(blocks, ['Bloco','Ambientes','Lâmpadas','LED (informadas)','LED (%)','Funcionando (%)'],
       result.byBlock.map(b => [b.name,b.countedRooms,b.lamps,known(b.led,b.ledRooms),percent(b.ledShare),percent(b.workingShare)]), 'Resultados por bloco');
     renderTable(rooms, ['Ambiente','Total','LED','Fluorescentes','Outras','Funcionando','Defeituosas','Sincronização'],
@@ -392,7 +451,7 @@ const CAMPUS_INSIGHTS = (() => {
     setExportEnabled(false);
     const panel = resultNode('lightingCompletedResults');
     if (panel) { panel.hidden = true; panel.open = false; }
-    for (const id of ['lightingResultsStatus','lightingResultsGeneral','lightingResultsChart','lightingResultsBlocks','lightingResultsRooms']) {
+    for (const id of ['lightingResultsStatus','lightingResultsGeneral','lightingResultsChart','lightingResultsBlocks','lightingResultsRooms','lightingSampleStatus','lightingSampleSummary','lightingSampleGroups','lightingSampleTable']) {
       const node = resultNode(id); if (node) node.textContent = '';
     }
     const button = resultNode('lightingResultsRemote');
@@ -537,7 +596,7 @@ const CAMPUS_INSIGHTS = (() => {
   window.addEventListener('audit:local-updated', refresh);
   window.addEventListener('focus', refresh);
 
-  return Object.freeze({ summarize, summarizeLighting, completedLighting, lightingCsv, refresh, clear, showTopic, reading });
+  return Object.freeze({ summarize, summarizeLighting, completedLighting, lightingCsv, sampleProgress, refresh, clear, showTopic, reading });
 })();
 
 globalThis.CAMPUS_INSIGHTS = CAMPUS_INSIGHTS;

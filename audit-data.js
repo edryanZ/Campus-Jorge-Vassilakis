@@ -34,6 +34,7 @@ const AUDIT_DATA = (() => {
       name: item.name,
       type: item.category,
       floorId: item.floorId || null,
+      pendingIdentification: Boolean(item.pendingIdentification || block.pendingIdentification),
       auditEnabled: true
     }));
   });

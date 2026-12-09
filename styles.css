@@ -996,3 +996,7 @@ body { display: flex; flex-direction: column; height: 100dvh; }
 .lighting-results-table tbody th { min-width: 130px; font-weight: 600; }
 .lighting-export-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 #lightingCompletedResults .lighting-export-actions button:disabled { opacity: .5; cursor: not-allowed; }
+
+#lightingSampleControl { margin-top: 10px; }
+#lightingSampleControl > summary { font-weight: 700; cursor: pointer; }
+#lightingSampleGroups { padding: 8px; border-radius: 8px; background: #f7f9fb; }

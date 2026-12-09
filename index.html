@@ -66,6 +66,15 @@
         <p id="lightingResultsStatus" aria-live="polite"></p>
         <button id="lightingResultsRemote" class="indicator-audits" type="button">Consultar resultados sincronizados</button>
         <p><strong>Conjunto avaliado</strong></p><p id="lightingResultsGeneral"></p>
+        <details id="lightingSampleControl">
+          <summary>Controle da amostra do TCC</summary>
+          <p id="lightingSampleStatus" aria-live="polite"></p>
+          <p id="lightingSampleSummary"></p>
+          <p><strong>Salas de aula representativas por bloco</strong></p>
+          <p id="lightingSampleGroups" class="lighting-result-lines"></p>
+          <div id="lightingSampleTable" class="lighting-table-scroll" tabindex="0"></div>
+          <p>Enquanto algum representante estiver “a definir”, o sistema não calcula percentual de cobertura da amostra.</p>
+        </details>
         <details><summary>Gráficos de participação e funcionamento</summary>
           <div id="lightingResultsChart"></div>
           <p>Percentuais descritivos, não classificações de eficiência. Cada barra informa sua base.</p>
@@ -429,6 +438,7 @@
   <script src="supabase-config.js"></script>
   <script src="campus-data.js"></script>
   <script src="audit-data.js"></script>
+  <script src="sampling-plan.js"></script>
   <script src="audit-storage.js"></script>
   <script src="audit-sync-core.js"></script>
   <script src="audit-validation.js"></script>

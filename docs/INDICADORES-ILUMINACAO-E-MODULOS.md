@@ -63,3 +63,7 @@ A prévia local permanece distinta dos resultados concluídos. A seção privada
 
 ## v16.5.18 — apresentação e exportação acadêmica
 Resultados concluídos passam a ter gráficos nativos de participação LED e funcionamento por bloco e conjunto, tabelas com contagens por ambiente, e dois CSVs (ambientes; blocos e conjunto). O CSV usa UTF-8 com BOM, separador ponto e vírgula, aspas escapadas e neutralização de fórmulas em textos; campos desconhecidos vazios, zero preservado. Exportação contém fonte, limite da consulta, exclusões, pendências, denominadores e cobertura de numeradores quando agregada. Sem nomes de auditor, observações, fotografias ou identificação de contas. Reconfirma a autorização antes de exportar, invalida o arquivo ao trocar de sessão/fonte e não combina fontes. Sem biblioteca externa, sem classificação automática, sem alterações de banco ou produção. Homologação real pendente.
+
+
+## v16.5.19 — controle da amostra do TCC
+Plano metodológico explícito: demais ambientes identificados + uma sala de aula representativa por bloco quando houver salas repetitivas. O sistema não escolhe automaticamente o representante. Enquanto houver grupos a definir, a amostra permanece em rascunho e o percentual de cobertura não é calculado. Cadastros com identificação pendente ficam fora do denominador. A tela privada mostra selecionados pelo critério, avaliados e pendentes usando apenas coletas concluídas válidas. Sem seleção fictícia, alteração de mapa, banco, produção ou GitHub Actions.

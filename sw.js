@@ -1,10 +1,10 @@
 'use strict';
 
-const CACHE_NAME = 'campus-auditoria-v16-5-18-exportacao-iluminacao';
+const CACHE_NAME = 'campus-auditoria-v16-5-19-amostra-iluminacao';
 const APP_CACHE_PREFIX = 'campus-auditoria-';
 const LOCAL_ASSETS = [
   './', './index.html', './styles.css', './app.js', './campus-data.js',
-  './audit-data.js', './audit-storage.js', './audit-sync-core.js', './audit-remote.js', './audit-app.js',
+  './audit-data.js', './sampling-plan.js', './audit-storage.js', './audit-sync-core.js', './audit-remote.js', './audit-app.js',
   './campus-insights.js', './site-help.js', './audit-validation.js', './audit-backup.js', './audit-restore.js',
   './supabase-config.js', './manifest.webmanifest'
 ];
