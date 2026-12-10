@@ -43,3 +43,17 @@ Ensaio da branch de iluminação a partir de `cb2cc0c3fac7df2560cceb61cf08b6658f
 - Resultado da regressão integral: **243 testes JavaScript, 10 testes Python e 4 cenários Chromium aprovados**.
 
 **Pendências.** Ainda falta um projeto Supabase identificado como laboratório e o schema-base autorizado. Os SQLs versionados são migrações incrementais que pressupõem tabelas e funções já instaladas. Portanto, login/logout real, autorização, RLS, sincronização, retomada remota, histórico, conflitos entre revisões no servidor e Storage ainda não foram homologados. O backup criptografado PostgreSQL + Storage também segue pendente: `scripts/backup_seguro_cjv.py` passou nos testes Python, mas sua configuração atual admite apenas o projeto CJV indicado para produção. O script não foi executado contra produção. Android físico permanece pendente.
+
+## Diagnóstico do Supabase local em 10/12/2026
+
+A partir de `9747438ddcb9d40e7e5ed96e4624a1d010364965`, o Supabase CLI **3.6.0** inicializou uma configuração descartável em diretório separado. `supabase start` falhou pois Docker e Podman estavam indisponíveis. O reset local não aplicou migrações. Nenhuma stack, conta ou chave de teste foi criada em serviço hospedado.
+
+A busca no histórico Git não encontrou `schema.sql`, `rls.sql`, a migração v14 ou `202610140001_v15_resume_active_audit.sql`, citados no README. As migrações versionadas pressupõem:
+
+- As tabelas `profiles`, `audits`, `audit_revisions` e `audit_evidence` e as políticas-base de propriedade, incluindo `audit_evidence_insert_owner`.
+- As estruturas gerenciadas do Supabase (`auth.users`, `auth.uid()`, papéis `anon` e `authenticated` e `storage.objects`). A criação do bucket privado `audit-evidence` também precisa ser fornecida pelo schema completo.
+- Os contratos históricos de `published_audits`, `sync_audit`, `finalize_audit_sync` e `authorize_audit_publication`, e os gatilhos de sanitização (`v14_enforce_public_payload`) e revisão (`audits_record_revision`), necessários ao fluxo completo. `audit_participation_requests` é criada por uma das migrações presentes.
+
+O fixture [supabase-base-local.sql](../tests/fixtures/supabase-base-local.sql) contém somente as estruturas mínimas para diagnosticar as migrações, sem dados, RPCs históricas ou acesso permissivo. Em PostgreSQL embutido (PGlite 0.6.3), a migração de acesso falhou sem `profiles` (SQLSTATE `42P01`). Com o fixture, a ordem alfabética falhou porque o endurecimento chama `is_active_staff()` antes de sua criação (SQLSTATE `42883`). As seis migrações executaram no ensaio de diagnóstico ao aplicar a criação das funções de acesso antes do endurecimento. Quatro arquivos têm o mesmo prefixo de versão `20261021`; essa sequência diagnóstica precisa ser reconciliada com o histórico antes de preparar um reset reproduzível. Nenhuma migração existente foi renomeada, reordenada ou regravada.
+
+Regressão aprovada novamente: **243 testes JavaScript, 10 testes Python e 4 cenários Chromium**. **Zero testes integrados do Supabase local foram executados.** Permanecem pendentes Auth, aprovação/revogação, RLS integrada, sincronização, recuperação offline, conflitos remotos, participação, Storage, histórico/revisões, payload público salvo e `listCompletedLighting()` contra o servidor. O ensaio SQL não validou esses serviços. Android físico e homologação de infraestrutura hospedada seguem pendentes.

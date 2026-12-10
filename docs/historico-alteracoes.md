@@ -319,3 +319,9 @@ Para encerrar o fluxo de coleta, foi adotado um critério operacional reproduzí
 - Ensaio no Chromium exportou o ZIP pelo aplicativo e restaurou os registros fictícios e a fotografia em IndexedDB limpo. Confirmados escopo de iluminação, legado de nove etapas, IDs, estados, bytes, conflitos e proteção contra sobrescrita. ZIP inválido, CRC corrompido, ID duplicado e conta diferente foram recusados.
 - Corrigida a restauração diante de um ID de evidência já vinculado a outra auditoria no dispositivo. A importação agora é cancelada antes de gravar. Atualizado o cache da PWA.
 - Aprovados 243 testes JavaScript, 10 testes Python e 4 cenários Chromium. Supabase isolado, backup criptografado PostgreSQL + Storage e Android físico seguem pendentes.
+
+## 10/12/2026 — diagnóstico de instalação local do Supabase
+
+- CLI 3.6.0 inicializado em diretório descartável; stack indisponível por ausência de Docker e Podman.
+- Criado fixture SQL mínimo fora das migrações. O ensaio PostgreSQL confirmou a ausência da base no Git e a dependência de ordem entre criação das funções de acesso e endurecimento de políticas. As seis migrações incrementais executaram sobre o fixture com ordem diagnóstica explícita, sem validar Auth, REST ou Storage.
+- Regressão integral aprovada com 243 testes JavaScript, 10 testes Python e 4 cenários Chromium. Integração Supabase e Android físico permanecem pendentes.
