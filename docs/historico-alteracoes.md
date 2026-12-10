@@ -313,3 +313,9 @@ Para encerrar o fluxo de coleta, foi adotado um critério operacional reproduzí
 - Corrigida a nota metodológica dos CSVs para descrever o conjunto avaliado e o limite de extrapolação.
 - Atualizado o roteiro Chromium com salvamento sem conexão, retomada legada, verificação de bytes de evidência, cobertura da amostra e downloads CSV. Atualizadas regressões antigas e a chave de cache da PWA.
 - Aprovados 243 testes JavaScript, 10 testes Python e dois cenários de coleta e um de atualização e reabertura offline da PWA em Chromium. Android físico, Supabase isolado e conferência operacional do backup seguem pendentes. Consulte `docs/HOMOLOGACAO-COLETA-ILUMINACAO.md`.
+
+## 10/12/2026 — v16.5.20.2, ensaio operacional do ZIP local
+
+- Ensaio no Chromium exportou o ZIP pelo aplicativo e restaurou os registros fictícios e a fotografia em IndexedDB limpo. Confirmados escopo de iluminação, legado de nove etapas, IDs, estados, bytes, conflitos e proteção contra sobrescrita. ZIP inválido, CRC corrompido, ID duplicado e conta diferente foram recusados.
+- Corrigida a restauração diante de um ID de evidência já vinculado a outra auditoria no dispositivo. A importação agora é cancelada antes de gravar. Atualizado o cache da PWA.
+- Aprovados 243 testes JavaScript, 10 testes Python e 4 cenários Chromium. Supabase isolado, backup criptografado PostgreSQL + Storage e Android físico seguem pendentes.

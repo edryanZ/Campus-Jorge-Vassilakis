@@ -27,7 +27,7 @@ O **inventário patrimonial (tombos, bens, etiquetas e cadastro auxiliar)** saiu
 
 **Cronograma detalhado:** [Plano de coleta e entrega até 16/12/2026](docs/PLANO-ENTREGA-TCC-16-DEZ-2026.md). O site precisa chegar ao fim do dia 16 com dados coletados, conferidos e exportados; o texto do TCC será finalizado até o fim de janeiro, para revisão em fevereiro e preparação para apresentação prevista em maio.
 
-O cache de desenvolvimento é `campus-auditoria-v16-5-20-1-homologacao-iluminacao`. Os resultados e limites dos testes estão no [registro de homologação da coleta de iluminação](docs/HOMOLOGACAO-COLETA-ILUMINACAO.md).
+O cache de desenvolvimento é `campus-auditoria-v16-5-20-2-backup-operacional`. Os resultados e limites dos testes estão no [registro de homologação da coleta de iluminação](docs/HOMOLOGACAO-COLETA-ILUMINACAO.md).
 
 O botão **Dúvidas** abre uma ajuda rápida para mapa, iluminação, resíduos, indicadores e uso da conta. As respostas estão em `site-help.js` e são programadas localmente; **não há conexão com um serviço de IA generativa nem consulta a auditorias privadas**. Essa função não substitui relatórios completos nem novas coletas ambientais.
 

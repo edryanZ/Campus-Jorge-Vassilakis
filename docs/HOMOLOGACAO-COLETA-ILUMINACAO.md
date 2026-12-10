@@ -32,3 +32,14 @@ Executado na branch `feat-cjv-coleta-rapida-iluminacao-20261207`, a partir de `6
 - **Indicadores corrigidos.** Os representantes aparecem em linhas separadas e mudam para “avaliado” quando há uma coleta válida na fonte exibida. Os CSVs descrevem o conjunto avaliado da fonte consultada e registram o limite de extrapolação para o campus.
 
 A liberação integral segue pendente de Android físico, autenticação e sincronização com Supabase isolado, incluindo permissões e evidências, e conferência operacional do backup.
+
+## Ensaio operacional do ZIP local em 10/12/2026
+
+Ensaio da branch de iluminação a partir de `cb2cc0c3fac7df2560cceb61cf08b6658ffe496e`, em dois contextos limpos de Chromium, com IndexedDB real, acesso simulado para `AUDITOR-FICTICIO` e rede externa bloqueada.
+
+- Exportação pelo aplicativo e importação pelo seletor de arquivos. O ZIP continha apenas o manifesto e a foto fictícia, excluiu a auditoria de outra conta e avisou sobre uma foto referenciada sem registro local.
+- Após restauração e recarga, a coleta concluída manteve `collectionScope: "lighting"`, a auditoria legada permaneceu com nove etapas e o rascunho manteve seu estado. IDs, revisões, vínculo e bytes da foto e conflito não resolvido foram preservados. Registros restaurados ficaram em `CONFLICT`, sem horário de sincronização confirmada. A foto ausente ficou em `ERROR`.
+- Um ZIP divergente não sobrescreveu os registros existentes. O importador recusou ID duplicado, auditoria de outra conta, ZIP inválido, CRC incorreto e ID de fotografia local vinculado a outra auditoria. Após as recusas, o estado local conferiu com a cópia anterior à tentativa.
+- Resultado da regressão integral: **243 testes JavaScript, 10 testes Python e 4 cenários Chromium aprovados**.
+
+**Pendências.** Ainda falta um projeto Supabase identificado como laboratório e o schema-base autorizado. Os SQLs versionados são migrações incrementais que pressupõem tabelas e funções já instaladas. Portanto, login/logout real, autorização, RLS, sincronização, retomada remota, histórico, conflitos entre revisões no servidor e Storage ainda não foram homologados. O backup criptografado PostgreSQL + Storage também segue pendente: `scripts/backup_seguro_cjv.py` passou nos testes Python, mas sua configuração atual admite apenas o projeto CJV indicado para produção. O script não foi executado contra produção. Android físico permanece pendente.

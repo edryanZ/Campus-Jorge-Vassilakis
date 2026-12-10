@@ -188,14 +188,18 @@ const AUDIT_RESTORE = (() => {
       AUDIT_STORAGE.listAudits(), AUDIT_STORAGE.listEvidence(), AUDIT_STORAGE.listConflicts()
     ]);
     const existingAudits = new Map(all[0].map(r => [r.auditId, r]));
-    const existingEvidence = new Set(all[1].map(r => r.evidenceId));
+    const existingEvidence = new Map(all[1].map(r => [r.evidenceId, r.auditId]));
     const existingConflicts = new Set(all[2].map(r => r.conflictId));
     const audits = inspected.manifest.audits.filter(r => !existingAudits.has(r.auditId));
     const ids = new Set(audits.map(a => a.auditId));
     const sourceAudits = new Map(inspected.manifest.audits.map(r => [r.auditId, r]));
     const evidence = inspected.manifest.evidence.filter(item => {
       // Um arquivo de backup nunca substitui uma foto já cadastrada.
-      if (existingEvidence.has(item.evidenceId)) return false;
+      if (existingEvidence.has(item.evidenceId)) {
+        if (existingEvidence.get(item.evidenceId) !== item.auditId)
+          throw Error('O identificador da fotografia já está vinculado a outra auditoria. Nenhum dado foi restaurado.');
+        return false;
+      }
       if (ids.has(item.auditId)) return true;
       // Sem bytes para recuperar, não colocar um registro já existente em
       // quarentena apenas por metadados de uma foto indisponível no ZIP.
