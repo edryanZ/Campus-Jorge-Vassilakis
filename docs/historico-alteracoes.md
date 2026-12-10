@@ -305,3 +305,11 @@ Plano metodológico explícito: demais ambientes identificados + uma sala de aul
 
 ## v16.5.20 — amostra operacional fechada
 Para encerrar o fluxo de coleta, foi adotado um critério operacional reproduzível para as salas de aula repetitivas: **a primeira sala cadastrada em ordem numérica de cada bloco**. Assim, os representantes ficam definidos como Sala 2 (Bloco A), Sala 12 (Bloco C) e Sala 18 (Bloco D). Os demais ambientes identificados permanecem incluídos conforme a regra já registrada. Ambientes com identificação pendente continuam fora do denominador. Com todos os grupos representativos resolvidos, o sistema libera a cobertura da amostra (avaliados concluídos válidos / ambientes selecionados), sem chamar esse percentual de cobertura do campus inteiro.
+
+
+## 10/12/2026 — v16.5.20.1, homologação local da coleta de iluminação
+
+- Corrigido o estado dos representantes na interface da amostra para usar as coletas concluídas da fonte selecionada. Cada bloco passa a ocupar uma linha.
+- Corrigida a nota metodológica dos CSVs para descrever o conjunto avaliado e o limite de extrapolação.
+- Atualizado o roteiro Chromium com salvamento sem conexão, retomada legada, verificação de bytes de evidência, cobertura da amostra e downloads CSV. Atualizadas regressões antigas e a chave de cache da PWA.
+- Aprovados 243 testes JavaScript, 10 testes Python e dois cenários de coleta e um de atualização e reabertura offline da PWA em Chromium. Android físico, Supabase isolado e conferência operacional do backup seguem pendentes. Consulte `docs/HOMOLOGACAO-COLETA-ILUMINACAO.md`.

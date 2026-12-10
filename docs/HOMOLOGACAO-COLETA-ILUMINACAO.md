@@ -10,15 +10,25 @@ python -m playwright install chromium
 python scripts/homologar_coleta_iluminacao.py
 ```
 
-O script sobe servidor somente em 127.0.0.1, usa contextos temporários, bloqueia service workers e toda comunicação externa, substitui a configuração e o módulo remoto apenas nas requisições do navegador. Não modifica os arquivos da aplicação, não acessa o Supabase e não usa dados reais. O IndexedDB é real e descartado ao fechar cada contexto. O script executa a regressão Node e verifica duas larguras de tela, seleção do mapa, três etapas, erro de contagem, fechamento e recuperação, conclusão e indicadores. Não usa GitHub Actions.
+O script sobe servidor somente em 127.0.0.1, usa contextos temporários, bloqueia comunicação externa e substitui a configuração remota nas respostas do servidor local. Nos ensaios de coleta, bloqueia o service worker e simula o módulo remoto. Um terceiro contexto usa o service worker real para conferir a troca de cache e a reabertura offline. Não modifica os arquivos da aplicação, não acessa o Supabase e não usa dados reais. O IndexedDB é real e descartado ao fechar cada contexto. O script executa a regressão Node e testa o fluxo em duas larguras de tela. Ele seleciona o ambiente pelo mapa, percorre as três etapas, rejeita contagem incoerente, salva ao fechar sem conexão, retoma depois de recarregar, conclui com foto em desktop e sem foto na tela móvel, retoma um rascunho de nove etapas e confere a amostra e os dois downloads CSV. Não usa GitHub Actions.
 
 ## Critérios de liberação
 
-- Regressão Node e os dois cenários Chromium aprovados.
+- Regressão Node, os dois cenários de coleta e a verificação da PWA em Chromium aprovados.
 - Revisar visualmente a navegação, o mapa e os campos em Android físico.
 - Verificar, com banco isolado e contas de teste autorizadas, criação, retomada, envio, histórico, privacidade e fotografia.
 - Conferir backup e amostra antes de publicar em produção.
 - Amostra operacional fechada em 09/12/2026: Sala 2 (A), Sala 12 (C) e Sala 18 (D) representam os grupos de salas de aula repetitivas.
 - Confirmar explicitamente a publicação; não misturar os registros fictícios com os dados da pesquisa.
 
-**Estado em 07/12/2026:** roteiro executável preparado; execução integral na versão real pendente devido à indisponibilidade de transferência do repositório ao ambiente local. Não equivale a homologação concluída.
+## Resultado local em 10/12/2026
+
+Executado na branch `feat-cjv-coleta-rapida-iluminacao-20261207`, a partir de `64ea911d19703bc178342f5738433bef1beccce9`.
+
+- **243 testes JavaScript e 10 testes Python aprovados.** As regressões antigas foram atualizadas para os contratos atuais de formulário, sincronização, amostra, backup e cache.
+- **2 cenários Chromium 141 aprovados**, em 1280 × 800 e 390 × 844. Os registros fictícios foram gravados e reabertos no IndexedDB. A foto de teste foi conferida byte a byte depois de recarregar a página.
+- **PWA aprovada no Chromium.** O service worker removeu o cache fictício da versão anterior, preservou o cache de outro aplicativo e reabriu o mapa sem rede.
+- **Amostra operacional conferida.** Sala 2 (A), Sala 12 (C) e Sala 18 (D) representam seus respectivos grupos de salas repetitivas. Os ambientes com identificação pendente, incluindo a Sala 30, ficam fora do denominador. O Bloco K segue fora do cadastro de coleta.
+- **Indicadores corrigidos.** Os representantes aparecem em linhas separadas e mudam para “avaliado” quando há uma coleta válida na fonte exibida. Os CSVs descrevem o conjunto avaliado da fonte consultada e registram o limite de extrapolação para o campus.
+
+A liberação integral segue pendente de Android físico, autenticação e sincronização com Supabase isolado, incluindo permissões e evidências, e conferência operacional do backup.

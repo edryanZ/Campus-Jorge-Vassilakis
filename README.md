@@ -23,15 +23,15 @@ O escopo da entrega foi concentrado em **iluminação por ambiente** (LED, fluor
 
 O **inventário patrimonial (tombos, bens, etiquetas e cadastro auxiliar)** saiu do escopo do TCC. Seus botões, modal e script foram removidos da interface; o arquivo legado `patrimonio.js` e eventuais dados de IndexedDB **não foram apagados** para evitar perda de informações. Equipamentos continuam sendo contados quando fazem parte do levantamento ambiental ou energético.
 
-**Estado atual da interface:** o painel foi separado em temas: Iluminação (principal), Resíduos (em preparação), Água e Climatização (possibilidades de expansão). A aba Iluminação apresenta apenas uma **prévia de contagens locais da conta autorizada** e uma explicação pública do recorte. O formulário atual ainda tem etapas extensas e necessita simplificação; a agregação entre dispositivos no banco também não está concluída. Consulte [a definição dos módulos e indicadores](docs/INDICADORES-ILUMINACAO-E-MODULOS.md). Não apresentar consumo fictício nem classificação de eficiência sem critérios.
+**Estado atual da interface:** o painel foi separado em temas: Iluminação (principal), Resíduos (em preparação), Água e Climatização (possibilidades de expansão). A aba Iluminação inclui prévia local, resultados concluídos, cobertura da amostra e exportações CSV para contas autorizadas. O formulário de novas coletas de iluminação tem três etapas. A consulta dos resultados sincronizados usa a fonte remota separadamente dos registros locais. Consulte [a definição dos módulos e indicadores](docs/INDICADORES-ILUMINACAO-E-MODULOS.md). Não apresentar consumo fictício nem classificação de eficiência sem critérios.
 
 **Cronograma detalhado:** [Plano de coleta e entrega até 16/12/2026](docs/PLANO-ENTREGA-TCC-16-DEZ-2026.md). O site precisa chegar ao fim do dia 16 com dados coletados, conferidos e exportados; o texto do TCC será finalizado até o fim de janeiro, para revisão em fevereiro e preparação para apresentação prevista em maio.
 
-O cache de desenvolvimento foi atualizado para `campus-auditoria-v16-5-15-indicadores-tematicos`. Não houve publicação nem alteração na `main`, que permanece na v16.5.6.
+O cache de desenvolvimento é `campus-auditoria-v16-5-20-1-homologacao-iluminacao`. Os resultados e limites dos testes estão no [registro de homologação da coleta de iluminação](docs/HOMOLOGACAO-COLETA-ILUMINACAO.md).
 
 O botão **Dúvidas** abre uma ajuda rápida para mapa, iluminação, resíduos, indicadores e uso da conta. As respostas estão em `site-help.js` e são programadas localmente; **não há conexão com um serviço de IA generativa nem consulta a auditorias privadas**. Essa função não substitui relatórios completos nem novas coletas ambientais.
 
-O código segue o [padrão de edição e manutenção](docs/PADRAO-DE-CODIGO.md). A limpeza incremental de legibilidade foi concluída nos módulos planejados em 07/12, com **42 testes simulados aprovados** e sintaxe de 14 arquivos JS conferida. Falta homologação completa no Node, navegador e Android; por isso, a revisão de código não equivale à liberação da coleta em produção.
+O código segue o [padrão de edição e manutenção](docs/PADRAO-DE-CODIGO.md). A limpeza incremental de legibilidade foi concluída nos módulos planejados em 07/12, com **42 testes simulados aprovados** e sintaxe de 14 arquivos JS conferida. Os ensaios mais recentes passaram no Node e no Chromium isolado. Android físico e integração com servidor isolado seguem pendentes.
 
 ## Histórico: segurança e sincronização v15
 
@@ -117,7 +117,7 @@ Na revisão seguinte, o Bloco E foi reposicionado para a área roxa indicada pel
 
 O mapa agora oferece uma base local, mobile-first, para iniciar, pausar, retomar e concluir auditorias ambientais por ambiente. A planta, ainda esquemática e em calibração, não teve sua geometria alterada por essa integração.
 
-Ao selecionar um ambiente auditável, o painel apresenta `Iniciar auditoria` e `Histórico`. O formulário é dividido em nove etapas: identificação, iluminação, climatização, equipamentos, água e resíduos, condições ambientais, infraestrutura, não conformidades/evidências e revisão. Os campos conhecidos do ambiente são preenchidos pelo cadastro, sem nova digitação.
+Ao selecionar um ambiente auditável, o painel oferece coleta e histórico. Novas coletas usam `collectionScope: "lighting"` e três etapas: identificação, iluminação e revisão. Auditorias legadas continuam com nove etapas: identificação, iluminação, climatização, equipamentos, água e resíduos, condições ambientais, infraestrutura, não conformidades/evidências e revisão. Os campos conhecidos do ambiente são preenchidos pelo cadastro, sem nova digitação.
 
 Os rascunhos e históricos ficam primeiro no IndexedDB do próprio navegador. Alterações importantes disparam salvamento automático e a interface informa o estado local e remoto separadamente. O fluxo funciona sem conexão; quando o Supabase estiver configurado, a fila tenta sincronizar após o retorno da rede. Limpar os dados do navegador remove registros que ainda não tenham sido confirmados remotamente.
 

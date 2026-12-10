@@ -13,7 +13,7 @@ test('ambientes não repetitivos entram no plano e identificação pendente fica
 });
 test('plano em rascunho não libera cobertura percentual',()=>{
   const plan=modulePlan();const global={CJV_SAMPLE_PLAN:plan};
-  const AUDIT_DATA={environments:[env('X','A','Laboratório','laboratorio')]};
+  const AUDIT_DATA={environments:[env('X','A','Laboratório','laboratorio'),env('A1','A','Sala de Aula'),env('A2','A','Sala de Aula')]};
   const m=new Function('document','window','globalThis','AUDIT_DATA',read('campus-insights.js')+'\nreturn CAMPUS_INSIGHTS;')({getElementById:()=>null},{addEventListener(){}},global,AUDIT_DATA);
   const p=m.sampleProgress({rows:[{environmentId:'X'}]});assert.equal(p.completedSelected,1);assert.equal(p.coverage,null);
 });

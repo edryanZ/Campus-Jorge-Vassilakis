@@ -38,7 +38,7 @@ function fixture({ owner = 'CONTA-FICTICIA', admin = false } = {}) {
         return {
           transaction(names, mode) {
             assert.equal(mode, 'readwrite');
-            assert.deepEqual(names, ['audits', 'evidence', 'conflicts']);
+            assert.deepEqual(Array.from(names), ['audits', 'evidence', 'conflicts']);
             const pending = { audits: [], evidence: [], conflicts: [] };
             const updates = { audits: [], evidence: [], conflicts: [] };
             const ids = { audits: 'auditId', evidence: 'evidenceId', conflicts: 'conflictId' };
@@ -190,7 +190,7 @@ test('o frontend expõe apenas restauração manual e mantém cache compatível'
   const app = read('audit-app.js');
   assert.match(html, /id="restoreAuditBackupBtn"/);
   assert.match(html, /audit-restore\.js/);
-  assert.match(sw, /campus-auditoria-v16-5-15-indicadores-tematicos/);
+  assert.match(sw, /const CACHE_NAME = 'campus-auditoria-v[0-9-]+[a-z-]+'/);
   assert.match(sw, /\.\/audit-restore\.js/);
   assert.match(app, /restoreBackupButton\.hidden = !?false/);
 });

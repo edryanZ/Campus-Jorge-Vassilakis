@@ -23,12 +23,12 @@ test('mapa: visualização geral, escolha de sala e modo travado no celular', ()
 });
 
 test('painel: indicadores não são confundidos com medições reais', () => {
-  for (const label of ['Energia', 'Água', 'Papel', 'Auditorias', 'Patrimônio']) assert.ok(html.includes(label));
-  assert.match(html, /Consumo a mensurar/);
-  assert.match(html, /Índice a levantar/);
-  assert.match(html, /id="overviewAssetsBtn"/);
-  assert.match(html, /Cadastrar tombos/);
-  assert.match(css, /overview-grid/);
+  for (const label of ['Iluminação', 'Resíduos', 'Água', 'Climatização', 'Auditorias']) assert.ok(html.includes(label));
+  assert.match(html, /Sem registros locais/);
+  assert.match(html, /Não calculada/);
+  assert.match(html, /Expansão futura/);
+  assert.doesNotMatch(html, /id="overviewAssetsBtn"/);
+  assert.match(css, /indicator-metrics/);
 });
 
 test('central: auditorias autorizadas são consultadas por sessão e registro', () => {

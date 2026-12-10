@@ -234,7 +234,7 @@ const CAMPUS_INSIGHTS = (() => {
 
   function lightingCsv(result, source, limited = false, level = 'rooms') {
     const metadata = [source, limited ? 'SIM' : 'NAO', result.invalid, result.outsideRegistry,
-      result.pendingRooms, 'Amostra não definida; sem extrapolação para o campus'];
+      result.pendingRooms, 'Resultados do conjunto avaliado na fonte indicada; sem extrapolação para o campus'];
     const metadataHeaders = ['Fonte','Consulta limitada','Ambientes excluídos por inconsistência',
       'Registros fora do cadastro','Ambientes com sincronização pendente','Limite metodológico'];
     let headings, rows;
@@ -397,14 +397,14 @@ const CAMPUS_INSIGHTS = (() => {
       ' · pendentes entre os selecionados: ' + progress.pendingSelected +
       (progress.coverage === null ? ' · cobertura: não calculada' : ' · cobertura da amostra: ' + progress.coverage + '%') +
       ' · cadastros com identificação pendente: ' + plan.pendingIdentification.length + '.';
-    groupsNode.textContent = plan.representativeGroups.map(group => {
+    groupsNode.textContent = progress.groups.map(group => {
       const candidates = group.candidates.map(item =>
         (item.roomNumber ? 'Sala ' + item.roomNumber + ' — ' : '') + item.name).join(', ');
       return group.blockName + ': ' + (group.selected
         ? 'representante definido: ' + (group.selected.roomNumber ? 'Sala ' + group.selected.roomNumber + ' — ' : '') +
           group.selected.name + (group.completed ? ' · avaliado' : ' · pendente')
         : 'representante não definido; candidatos: ' + candidates);
-    }).join('\\n') || 'Nenhum grupo de salas repetitivas identificado.';
+    }).join('\n') || 'Nenhum grupo de salas repetitivas identificado.';
     renderTable(tableNode, ['Ambiente','Papel na amostra','Situação'],
       progress.fixedRows.map(row => [
         row.environment.blockName + ' / ' +

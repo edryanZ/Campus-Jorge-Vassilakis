@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Homologação local de navegador: dados fictícios, IndexedDB real, zero acesso externo."""
 import argparse
+import base64
+import csv
 import functools
 import http.server
 import pathlib
@@ -25,7 +27,22 @@ globalThis.AUDIT_REMOTE = Object.freeze({
   listAuditParticipationRequests: async () => []
 });
 """
+
 class LocalHandler(http.server.SimpleHTTPRequestHandler):
+    def do_GET(self):
+        if urlparse(self.path).path == "/supabase-config.js":
+            self.send_response(200)
+            self.send_header("Content-Type", "application/javascript")
+            self.end_headers()
+            self.wfile.write(b"globalThis.SUPABASE_CONFIG = {};")
+        else:
+            super().do_GET()
+
+    def end_headers(self):
+        # Restringe inclusive requisições iniciadas dentro do service worker.
+        self.send_header("Content-Security-Policy", "connect-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'")
+        super().end_headers()
+
     def log_message(self, *_args):
         pass
 
@@ -40,8 +57,6 @@ def run_browser(browser, origin, viewport, mobile):
                 route.abort()
             elif url.path == "/audit-remote.js":
                 route.fulfill(status=200, content_type="application/javascript", body=FAKE_REMOTE)
-            elif url.path == "/supabase-config.js":
-                route.fulfill(status=200, content_type="application/javascript", body="globalThis.SUPABASE_CONFIG = {};")
             else:
                 route.continue_()
         context.route("**/*", isolate)
@@ -55,19 +70,26 @@ def run_browser(browser, origin, viewport, mobile):
         page.goto(origin + "/", wait_until="domcontentloaded")
         page.wait_for_function("globalThis.AUDIT_APP && globalThis.AUDIT_STORAGE && globalThis.CAMPUS_INSIGHTS")
         assert page.evaluate("AUDIT_REMOTE.configured === false")
-        room = page.evaluate("""() => {
-          const ids = new Set(AUDIT_DATA.environments.filter(e => e.roomNumber).map(e => e.mapId));
-          return [...document.querySelectorAll('.map-feature[data-id]')].find(el => {
-            const rect = el.getBoundingClientRect();
-            return ids.has(el.dataset.id) && rect.width > 0 && rect.height > 0 &&
-              getComputedStyle(el).visibility !== 'hidden' && getComputedStyle(el).display !== 'none';
-          })?.dataset.id;
+        plan = page.evaluate("""() => {
+          const plan = CJV_SAMPLE_PLAN.build(AUDIT_DATA.environments);
+          return {
+            validated: plan.validated,
+            selected: plan.selected.map(e => e.environmentId),
+            representatives: plan.representativeGroups.map(g => g.selected?.environmentId),
+            pending: plan.pendingIdentification.map(e => e.environmentId),
+            registry: AUDIT_DATA.environments
+          };
         }""")
-        if not room:
-            raise AssertionError("Nenhuma sala renderizada disponível para o teste.")
-        # Usa a função real de seleção do mapa e o botão real do painel.
-        def open_room():
-            page.evaluate("(id) => selectLocation(id)", room)
+        assert plan["validated"]
+        assert plan["representatives"] == ["BLOCO-A-SALA-2", "BLOCO-C-SALA-12", "BLOCO-D-SALA-18"]
+        assert not set(plan["selected"]).intersection(plan["pending"])
+        assert "BLOCO-G-SALA-30" in plan["pending"]
+        assert not any(e["blockId"] in ("bloco-j", "bloco-k") or str(e["roomNumber"]) == "29"
+                       for e in plan["registry"])
+        room = next(e["mapId"] for e in plan["registry"] if e["environmentId"] == "BLOCO-A-SALA-2")
+
+        def open_room(map_id=room):
+            page.locator(f'.map-feature[data-id="{map_id}"]').press("Enter")
             page.locator(".audit-action:visible").click()
             expect(page.locator("#auditModal")).to_be_visible()
             expect(page.locator("#auditContent .audit-step-count")).to_be_visible(timeout=10000)
@@ -82,10 +104,12 @@ def run_browser(browser, origin, viewport, mobile):
         page.locator("[data-next]").click()
         expect(page.locator(".audit-step-count")).to_contain_text("Etapa 2 de 3")
         assert alerts, "A quantidade inválida não gerou alerta."
+        context.set_offline(True)
         page.locator('[name="led"]').fill("6")
         # Fecha, recarrega e recupera o registro no IndexedDB real.
-        page.locator(".audit-close").click()
+        page.get_by_role("button", name="Fechar auditoria", exact=True).click()
         expect(page.locator("#auditModal")).to_be_hidden(timeout=10000)
+        context.set_offline(False)
         page.reload(wait_until="domcontentloaded")
         open_room()
         expect(page.locator(".audit-step-count")).to_contain_text("Etapa 2 de 3")
@@ -96,6 +120,12 @@ def run_browser(browser, origin, viewport, mobile):
         expect(page.locator(".audit-step-count")).to_contain_text("Etapa 3 de 3")
         expect(page.locator("[data-complete]")).to_have_text("Concluir coleta")
         expect(page.locator("[data-evidence]")).to_be_visible()
+        photo = None
+        if not mobile:
+            photo = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j9ioAAAAASUVORK5CYII=")
+            page.locator("[data-evidence]").set_input_files({
+                "name": "DADO FICTÍCIO PARA TESTE.png", "mimeType": "image/png", "buffer": photo
+            })
         page.locator("[data-complete]").click()
         expect(page.locator("#auditContent")).to_contain_text("Auditoria concluída", timeout=10000)
         record = page.evaluate("""async () => {
@@ -112,10 +142,80 @@ def run_browser(browser, origin, viewport, mobile):
           return CAMPUS_INSIGHTS.summarizeLighting(await AUDIT_STORAGE.listAudits());
         }""")
         assert await_metrics["ledShare"] == 60 and await_metrics["workingShare"] == 90
+        assert len(record["evidenceIds"]) == int(photo is not None)
+        if photo is not None:
+            page.reload(wait_until="domcontentloaded")
+            stored_photo = page.evaluate("""async id => {
+              const evidence = await AUDIT_STORAGE.getEvidence(id);
+              return Array.from(new Uint8Array(await evidence.blob.arrayBuffer()));
+            }""", record["evidenceIds"][0])
+            assert bytes(stored_photo) == photo
+        else:
+            page.locator("[data-done]").click()
+        page.evaluate("CAMPUS_INSIGHTS.refresh()")
+        expect(page.locator("#indicatorCoverage")).to_contain_text(f"1/{len(plan['selected'])} ambiente(s)")
+        page.locator("#lightingCompletedResults > summary").click()
+        page.locator("#lightingSampleControl > summary").click()
+        groups = page.locator("#lightingSampleGroups").text_content().splitlines()
+        assert len(groups) == 3 and "Sala 2" in groups[0] and "avaliado" in groups[0], groups
+        for button, expected_column, expected_value in [
+            ("#lightingExportRooms", "ID ambiente", "BLOCO-A-SALA-2"),
+            ("#lightingExportSummary", "Nível", "Conjunto")
+        ]:
+            with page.expect_download() as download:
+                page.locator(button).click()
+            path = pathlib.Path(download.value.path())
+            content = path.read_text(encoding="utf-8-sig")
+            rows = list(csv.DictReader(content.splitlines(), delimiter=";"))
+            assert rows[0][expected_column] == expected_value
+            assert "sem extrapolação para o campus" in rows[0]["Limite metodológico"]
+            assert "Amostra não definida" not in content and "DADO FICTÍCIO PARA TESTE" not in content
+
+        legacy = next(e for e in plan["registry"] if e["environmentId"] == "BLOCO-C-SALA-12")
+        page.evaluate("""async environment => {
+          await AUDIT_STORAGE.saveAudit({
+            auditId: 'AUDIT-FICTICIO-LEGADO', environmentId: environment.environmentId,
+            ownerId: 'AUDITOR-FICTICIO', status: 'IN_PROGRESS', currentStep: 2,
+            syncState: 'LOCAL_ONLY', mutationId: 'MUTACAO-FICTICIA',
+            data: {identification: {inspector: 'DADO FICTÍCIO PARA TESTE'},
+              airConditioning: {notes: 'DADO FICTÍCIO PARA TESTE'}},
+            evidenceIds: [], nonConformities: [], reviewedSteps: {}
+          });
+        }""", legacy)
+        open_room(legacy["mapId"])
+        expect(page.locator(".audit-step-count")).to_contain_text("Etapa 3 de 9")
+        expect(page.locator('[name="notes"]')).to_have_value("DADO FICTÍCIO PARA TESTE")
         assert not errors, f"Erros JavaScript: {errors}"
-        print(f"PASS: {viewport['width']}x{viewport['height']} — formulário, erro, retomada, IndexedDB e indicadores")
+        evidence_check = "foto preservada" if photo else "conclusão sem foto"
+        print(f"PASS: {viewport['width']}x{viewport['height']} — coleta, retomada, legado, amostra, CSV e {evidence_check}")
     finally:
         context.close()
+
+def run_offline_pwa(browser, origin):
+    from playwright.sync_api import expect
+    context = browser.new_context()
+    try:
+        page = context.new_page()
+        page.goto(origin + "/manifest.webmanifest")
+        page.evaluate("""async () => {
+          await caches.open('campus-auditoria-versao-anterior-ficticia');
+          await caches.open('cache-ficticio-de-outro-aplicativo');
+        }""")
+        page.goto(origin + "/", wait_until="domcontentloaded")
+        page.wait_for_function("navigator.serviceWorker.controller !== null", timeout=10000)
+        keys = page.evaluate("() => caches.keys()")
+        assert "campus-auditoria-versao-anterior-ficticia" not in keys
+        assert "cache-ficticio-de-outro-aplicativo" in keys
+        context.set_offline(True)
+        response = page.reload(wait_until="domcontentloaded")
+        assert response and response.from_service_worker
+        page.wait_for_function("globalThis.CAMPUS_INSIGHTS && globalThis.CJV_SAMPLE_PLAN")
+        expect(page.locator("#mapViewport")).to_be_visible()
+        assert page.evaluate("AUDIT_REMOTE.configured === false")
+        print("PASS: PWA instalada, cache anterior removido e mapa reaberto sem rede")
+    finally:
+        context.close()
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -138,6 +238,7 @@ def main():
                 try:
                     run_browser(browser, origin, {"width":1280,"height":800}, False)
                     run_browser(browser, origin, {"width":390,"height":844}, True)
+                    run_offline_pwa(browser, origin)
                 finally:
                     browser.close()
         finally:

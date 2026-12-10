@@ -20,16 +20,17 @@ test('formulário idêntico não cria novas mutações nem solicita salvamentos'
   const checkbox = {checked:false};
   const form = {
     values:{total:'2'},
+    querySelectorAll(){return []},
     querySelector(q){return q==='[data-review-confirm]' ? checkbox : null}
   };
   const content = {querySelector(){return form}};
   let writes = 0, mutations = 0;
   const factory = method(source,'  function captureForm() {','  function hydrateForm()',[
-    'audit','content','AUDIT_DATA','FormData','markDirty','toggleConditionalFields','scheduleSave','stepIndex'
+    'audit','content','AUDIT_DATA','FormData','markDirty','toggleConditionalFields','scheduleSave','stepIndex','localEditingBlockedId'
   ]);
-  const capture = factory(record,content,{STATUS:{COMPLETED:'COMPLETED'},STEPS:[{id:'lighting'}]},
+  const capture = factory(record,content,{STATUS:{COMPLETED:'COMPLETED'},stepsFor:()=>[{id:'lighting'}]},
     function FormData(){this.entries=()=>Object.entries(form.values)[Symbol.iterator]()},
-    ()=>mutations++,()=>{},()=>writes++,0);
+    ()=>mutations++,()=>{},()=>writes++,0,null);
   capture();
   assert.equal(writes,0); assert.equal(mutations,0);
   form.values.total='3'; capture();
@@ -44,13 +45,13 @@ test('formulário idêntico não cria novas mutações nem solicita salvamentos'
 
 test('trocar etapa gera nova mutação e persiste a navegação', () => {
   const source = read('audit-app.js');
-  const record={currentStep:0};
+  const record={auditId:'AUDIT-FICTICIO',currentStep:0};
   let mutations=0, saves=0, renders=0;
   const factory=method(source,'  function navigate(delta) {','  function renderNonConformities()',[
-    'audit','captureForm','AUDIT_DATA','markDirty','scheduleSave','renderStep','stepIndex'
+    'audit','captureForm','AUDIT_DATA','markDirty','scheduleSave','renderStep','stepIndex','localEditingBlockedId','AUDIT_VALIDATION'
   ]);
-  const navigate=factory(record,()=>{}, {STEPS:[{id:'lighting'},{id:'equipment'}]},
-    ()=>mutations++,immediate=>{assert.equal(immediate,true);saves++},()=>renders++,0);
+  const navigate=factory(record,()=>{}, {stepsFor:()=>[{id:'lighting'},{id:'equipment'}]},
+    ()=>mutations++,immediate=>{assert.equal(immediate,true);saves++},()=>renders++,0,null,{sectionErrors:()=>[]});
   navigate(1);
   assert.equal(record.currentStep,1);
   assert.equal(mutations,1); assert.equal(saves,1);assert.equal(renders,1);
@@ -66,7 +67,7 @@ test('data de coleta rejeita dias inexistentes, aceita ano bissexto', () => {
       identification:{inspector:'Pessoa fictícia para teste',date:'2024-02-29'},
       lighting:{notes:'Coleta fictícia para teste'},
       airConditioning:{hasAC:'Não'},equipment:{notes:'Coleta fictícia para teste'},
-      waterWaste:{hasHydraulics:'Não'},conditions:{noise:'Não avaliado'},
+      waterWaste:{hasHydraulics:'Não'},conditions:{noise:'Não avaliado',notes:'DADO FICTÍCIO PARA TESTE'},
       infrastructure:{notes:'Coleta fictícia para teste'},review:{conclusion:'Teste fictício'}
     }
   };
@@ -110,7 +111,7 @@ test('código removeu exportação antiga sem fotos e Auth redundante', () => {
   assert.match(read('audit-backup.js'),/const archive = await buildZip\(entries\)/);
   assert.match(read('audit-backup.js'),/currentUser\?\.id !== user\.id/);
   assert.match(read('patrimonio.js'),/openedForUserId && openedForUserId !== user\.id/);
-  assert.match(read('audit-app.js'),/_event === 'TOKEN_REFRESHED'/);
+  assert.match(read('audit-app.js'),/event === 'TOKEN_REFRESHED' && !identityChanged/);
 });
 
 test('interface móvel não tem estilos conflitantes no mapa e respeita movimento reduzido', () => {
@@ -126,6 +127,6 @@ test('arquivos JavaScript permanecem válidos e estrutura mantém serviços exis
     'audit-backup.js','audit-validation.js','patrimonio.js','campus-insights.js','sw.js'])
     assert.doesNotThrow(()=>new vm.Script(read(filename),{filename}));
   const html=read('index.html');
-  for (const id of ['auditModal','authModal','assetModal','mapViewport','auditCenterModal','exportAuditBackupBtn'])
+  for (const id of ['auditModal','authModal','mapViewport','auditCenterModal','exportAuditBackupBtn'])
     assert.ok(html.includes('id="' + id + '"'),id);
 });

@@ -55,7 +55,7 @@ test('data e hora inicial usam fuso local, mesmo após virada UTC', () => {
 
 test('campos ambientais permitem medições decimais e contagens inteiras', () => {
   const field = new Function(
-    snippet('  function field(', '  const yesNoNa') + 'return field;'
+    snippet('  const measuredFields =', '  const yesNoNa') + 'return field;'
   )();
   for (const name of ['temperature', 'noiseDb', 'lux', 'installedPower', 'estimatedConsumption'])
     assert.match(field(name, name, 'number'), /step="any"/);
@@ -112,6 +112,8 @@ test('conclusão espera imagem pendente antes de salvar', async () => {
     class Event { constructor(name) { this.type = name; } }
     let isDirty = false;
     let completionInFlight = false;
+    const localEditingBlockedId = null;
+    const persistedMutations = new Map();
     let editorUserId = 'USER-TEST';
     const environment = { environmentId: 'SALA-TESTE' };
     const modal = { hidden: false };
@@ -160,7 +162,7 @@ test('histórico abre janela antes da consulta assíncrona e informa falhas', ()
   assert.match(fn, /Tentar novamente/);
 });
 
-test('login responde antes de sincronizar os rascunhos pendentes', async () => {
+test('login deixa a sincronização a cargo da sessão autorizada', async () => {
   const remote = read('audit-remote.js');
   const start = remote.indexOf('  async function signIn(email, password) {');
   const end = remote.indexOf('  async function signOut()', start);
@@ -176,9 +178,7 @@ test('login responde antes de sincronizar os rascunhos pendentes', async () => {
   const user = await login('exemplo@unir.br', 'senha-de-teste');
   assert.equal(user.id, 'test-user');
   assert.equal(syncCount, 0, 'Não deve aguardar a sincronização antes de responder ao login');
-  assert.equal(tasks.length, 1);
-  await tasks[0]();
-  assert.equal(syncCount, 1);
+  assert.equal(tasks.length, 0, 'O login não deve agendar sincronização por conta própria');
 });
 
 test('histórico usa consulta remota somente leitura e distingue cópia local', () => {
@@ -245,7 +245,7 @@ test('Central mostra dados locais antes de consultar o Supabase', () => {
 });
 
 test('o editor preserva a distinção entre falha de acesso e conta revogada', () => {
-  const fn = snippet('  async function openAudit(mapId) {', '  async function openSharedAudit(');
+  const fn = snippet('  async function openAudit(mapId, correction = null) {', '  async function openSharedAudit(');
   assert.match(fn, /Verificando sua conta/);
   assert.match(fn, /A sessão de/);
   assert.match(fn, /acesso desta conta foi revogado/i);
@@ -293,13 +293,13 @@ test('sessão não dispara consulta do Supabase de dentro do callback de autenti
   assert.doesNotMatch(block, /sessionUser\(\)/);
   const tasks = [];
   let received = [];
-  const observe = new Function('client','setTimeout','queueMicrotask',
-    block + 'return onAuthStateChange;')({
+  const observe = new Function('client','setTimeout','queueMicrotask','cancelScheduledSyncs',
+    'let lastAuthUserId = null;\n' + block + 'return onAuthStateChange;')({
       auth:{onAuthStateChange(listener){
         listener('SIGNED_IN',{user:{id:'admin-test'}});
         return {data:{subscription:{unsubscribe(){}}}};
       }}
-    }, callback=>tasks.push(callback), queueMicrotask);
+    }, callback=>tasks.push(callback), queueMicrotask, () => {});
   observe((event,user)=>received.push([event,user?.id]));
   assert.deepEqual(received,[]);
   assert.equal(tasks.length,1);
@@ -334,7 +334,7 @@ test('consulta simultânea de autorização reutiliza requisição e cache curto
 });
 
 test('não perder edição ativa ao mudar de sala ou consultar histórico', () => {
-  const auditOpen = snippet('  async function openAudit(mapId) {',
+  const auditOpen = snippet('  async function openAudit(mapId, correction = null) {',
     '  async function openSharedAudit(');
   const history = snippet('  async function openHistory(mapId) {',
     '  async function showPublicAudit(');

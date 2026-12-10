@@ -21,7 +21,7 @@ test('o mapa não emite mais evento de inventário patrimonial', () => {
 test('o cache offline não carrega a funcionalidade que saiu do escopo', () => {
   const sw = read('sw.js');
   assert.doesNotMatch(sw, /patrimonio\.js/);
-  assert.match(sw, /campus-auditoria-v16-5-15-indicadores-tematicos/);
+  assert.match(sw, /const CACHE_NAME = 'campus-auditoria-v[0-9-]+[a-z-]+'/);
   assert.match(sw, /audit-app\.js/);
 });
 

@@ -27,11 +27,11 @@ function createFakeIndexedDB() {
             queueMicrotask(() => {
               try {
                 request.result = action();
-                request.onsuccess?.();
               } catch (error) {
                 request.error = error;
-                request.onerror?.();
               }
+              if (request.error) request.onerror?.();
+              else request.onsuccess?.();
               pending -= 1;
               if (pending === 0 && !committed) {
                 committed = true;
@@ -66,10 +66,8 @@ function createFakeIndexedDB() {
 
 function storageFixture() {
   const indexed = createFakeIndexedDB();
-  const core = {
-    isActiveAudit: a => ['DRAFT', 'IN_PROGRESS'].includes(a.status),
-    isRecoveryAudit: () => false, ownerKey: a => a.ownerId || a.localOwnerKey
-  };
+  const core = new Function('globalThis', file('audit-sync-core.js') +
+    '\nreturn AUDIT_SYNC_CORE;')({});
   const storage = new Function('indexedDB', 'AUDIT_SYNC_CORE', 'AUDIT_DATA',
     'crypto', 'structuredClone', 'globalThis', file('audit-storage.js') +
     '\nreturn AUDIT_STORAGE;')(
